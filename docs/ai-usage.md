@@ -274,6 +274,30 @@ frischen Installation (node_modules löschen, npm ci), dass die Anleitung stimmt
 
 **Verifikation:** Frische Installation mit `npm ci`, danach `npm test`, `npm run typecheck`, `npm run lint` erfolgreich.
 
+## 13. Iteration 6: Test-Anleitung in der README
+
+**Ziel:** Alle im Team können Schritt 1 selbst starten und prüfen, auch ohne die AI-Sitzung. Commit `03 README test-anleitung`.
+
+**Prompt (original):**
+> zeige mir zuerst wie ich alles testen kann
+>
+> sag mir noch was in dieser iteration getestet wurde und dann schreibe zum readme die schritte um das ganze zu starten und zu testen
+
+**Prompt (überarbeitet):**
+```text
+Fasse zusammen, welche Prüfungen in Schritt 1 gelaufen sind.
+Ergänze in README.md die Start- und Testschritte: automatische Prüfungen
+mit erwartetem Ergebnis, manuelle Prüfung von Server (curl), Client
+(mit und ohne Server) und Konfiguration (.env, ungültiger Port).
+Berücksichtige, dass wir unter Windows/PowerShell arbeiten.
+```
+
+**Ergebnis:** In der README beschreiben jetzt eigene Abschnitte das Starten sowie die automatische und die manuelle Prüfung, jeweils mit erwartetem Ergebnis.
+
+**Review:**
+- ✅ Hinweis auf `curl.exe` ergänzt: In PowerShell ist `curl` ein Alias für `Invoke-WebRequest`, die Beispiele würden sonst nicht funktionieren.
+- ⚠️ Die Browser-Prüfung hat die AI nur in Edge gemacht, und zwar headless. Chrome und Firefox prüfen wir selbst.
+
 ## Fazit Schritt 1
 
 Fünf kleine Commits statt eines großen Prompts. Die AI hat das Gerüst schnell erzeugt. Die wichtigen Korrekturen kamen aus dem Review: fehlender `strict`-Modus im Vite-Template, doppelte TypeScript-Version und eine Abhängigkeit, die trotz erfolgreicher Meldung nicht installiert war. Ohne die Prüfung nach jeder Iteration wären diese Fehler erst später aufgefallen.

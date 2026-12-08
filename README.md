@@ -57,21 +57,65 @@ Ohne `.env` gelten die Standardwerte, lokal funktioniert also alles auch ohne Ko
 
 ### Starten (zwei Terminals)
 
+**Terminal 1 – Server**
 ```bash
-npm run dev:server   # Server auf http://localhost:3000
-npm run dev:client   # App auf  http://localhost:5173
+npm run dev:server
+```
+Erwartete Ausgabe: `KeyDuel-Server auf Port 3000 (max. 8 pro Lobby)`. Der Hinweis `.env not found` ist harmlos, dann gelten die Standardwerte.
+
+**Terminal 2 – Client**
+```bash
+npm run dev:client
+```
+Danach im Browser `http://localhost:5173` öffnen.
+
+Beenden mit `Strg+C` im jeweiligen Terminal.
+
+### Automatisch prüfen
+
+| Befehl | Zweck | Erwartetes Ergebnis |
+|---|---|---|
+| `npm test` | Unit-Tests (Vitest) aller Pakete | alle Tests `passed` |
+| `npm run typecheck` | TypeScript-Prüfung aller Pakete | keine Fehlermeldung |
+| `npm run lint` | Linter (oxlint) für den Client | keine Fehler |
+| `npm run build` | Produktions-Build des Clients | Dateien in `client/dist` |
+| `npm audit` | bekannte Sicherheitslücken in Abhängigkeiten | `found 0 vulnerabilities` |
+
+### Manuell prüfen
+
+**1. Server** (läuft in Terminal 1, Befehle in einem weiteren Terminal):
+
+```bash
+curl http://localhost:3000/health
+# {"status":"ok"}
+
+curl -i http://localhost:3000/foo
+# HTTP/1.1 404 Not Found
+
+curl -i -H "Origin: http://localhost:5173" http://localhost:3000/health
+# enthält: Access-Control-Allow-Origin: http://localhost:5173
 ```
 
-Im Browser `http://localhost:5173` öffnen. Die Seite zeigt „Server: ok“, wenn der Server läuft. Ohne Server bleibt der Einzelspieler nutzbar.
+Unter Windows in PowerShell `curl.exe` statt `curl` schreiben, weil `curl` dort ein Alias für `Invoke-WebRequest` ist.
 
-### Prüfen
+**2. Client im Browser** (Server und Client laufen):
 
-| Befehl | Zweck |
+| Schritt | Erwartet |
 |---|---|
-| `npm test` | Unit-Tests (Vitest) aller Pakete |
-| `npm run typecheck` | TypeScript-Prüfung aller Pakete |
-| `npm run lint` | Linter (oxlint) für den Client |
-| `npm run build` | Produktions-Build des Clients nach `client/dist` |
+| `http://localhost:5173` öffnen | Überschrift „KeyDuel“, „Tipptest: 30 s“ (Wert aus `shared`), „Server: ok“ |
+| Server mit `Strg+C` stoppen, Seite neu laden | „Server nicht erreichbar (Einzelspieler geht trotzdem)“, Seite bleibt bedienbar |
+
+Laut MVP gilt das für Chrome, Firefox und Edge.
+
+**3. Konfiguration**
+
+| Schritt | Erwartet |
+|---|---|
+| `server/.env`: `PORT=4000`, `client/.env`: `VITE_SERVER_URL=http://localhost:4000`, beide neu starten | Seite zeigt „Server: ok“ |
+| `server/.env`: `PORT=abc`, Server starten | Abbruch mit `Ungültiger PORT: "abc"` |
+| `git status` | keine `.env`-Datei aufgeführt (ist in `.gitignore`) |
+
+Danach die Werte in den `.env`-Dateien zurücksetzen.
 
 ### Projektstruktur
 
