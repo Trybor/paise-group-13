@@ -186,3 +186,32 @@ Smoke-Test. Prüfe mit npm test und npm run typecheck.
 - ✅ `npm install` meldet 0 Schwachstellen.
 
 **Verifikation:** `npm test` → 1 Test bestanden; `npm run typecheck` ohne Fehler.
+
+## 10. Iteration 3: Server-Grundgerüst mit `/health`
+
+**Ziel:** Ein Node-Server, der `/health` beantwortet und Socket.IO-Verbindungen annimmt, konfiguriert nur über Umgebungsvariablen. Commit `03 server skeleton mit /health`.
+
+**Prompt (original):**
+> *(Fortsetzung des freigegebenen Plans, Iteration 3)*
+
+**Prompt (überarbeitet):**
+```text
+Lege das Workspace-Paket server an: Node http-Server ohne Express,
+GET /health -> 200 {"status":"ok"}, alles andere 404. Socket.IO am selben
+Server, CORS nur für CLIENT_ORIGIN, maxHttpBufferSize begrenzen.
+PORT und CLIENT_ORIGIN aus process.env lesen, ungültigen PORT ablehnen,
+.env über Node --env-file laden statt dotenv. Keine Namen loggen (NFR-04).
+Importiere eine Konstante aus @keyduel/shared, um das Workspace-Wiring
+zu beweisen. Prüfe mit curl.
+```
+
+**Ergebnis:** `server/package.json`, `tsconfig.json`, `.env.example`, `src/config.ts`, `src/index.ts`. Abhängigkeiten: `socket.io` (Laufzeit), `tsx` und `@types/node` (Entwicklung).
+
+**Review:**
+- ✅ Kein Express und kein dotenv. Node bringt mit `--env-file-if-exists` das Laden der `.env` selbst mit.
+- ✅ `config.ts` prüft den Port. Mit `PORT=abc` bricht der Server sofort mit einer klaren Meldung ab, statt still auf einem Zufallsport zu starten.
+- ✅ `/health` setzt einen CORS-Header nur für die Frontend-Origin, damit der Client den Server beim Laden aufwecken kann (hosting.md).
+- ⚠️ **Fehler beim Installieren:** Nach dem ersten `npm install socket.io -w server` stand `socket.io` nicht in `server/package.json` und lag auch nicht in `node_modules`. Aufgefallen ist das, weil wir nach der Installation die `package.json` kontrolliert haben. Der zweite Aufruf mit `--workspace=server` hat funktioniert. Lehre: Nach jeder Installation prüfen, ob die Abhängigkeit wirklich eingetragen ist.
+- ⚠️ Der Server läuft auch in Produktion über `tsx`, ohne Build-Schritt. Das ist für das MVP einfach genug. Falls Render-Startzeiten zum Problem werden, ergänzen wir einen `tsc`-Build.
+
+**Verifikation:** `npm run typecheck` ohne Fehler; `curl /health` → `200 {"status":"ok"}`; `curl /foo` → `404`; Socket.IO-Handshake (`/socket.io/?EIO=4&transport=polling`) → `200`.
