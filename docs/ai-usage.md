@@ -247,3 +247,33 @@ Prüfe: typecheck, lint, build und die Seite mit und ohne laufenden Server.
 - Sprache der Seite auf `de` gesetzt und Titel auf „KeyDuel“.
 
 **Verifikation:** `npm run typecheck`, `npm run lint -w client` und `npm run build` ohne Fehler. Seite headless in Edge gerendert: Mit Server zeigt sie „Tipptest: 30 s“ und „Server: ok“, ohne Server „Server nicht erreichbar (Einzelspieler geht trotzdem)“. `/health` liefert `Access-Control-Allow-Origin: http://localhost:5173`.
+
+## 12. Iteration 5: Setup-Anleitung und Implementierungsdokument
+
+**Ziel:** Die App lässt sich allein mit der README installieren, konfigurieren und starten. Commit `03 README setup & implementation`.
+
+**Prompt (original):**
+> *(Fortsetzung des freigegebenen Plans, Iteration 5)*
+
+**Prompt (überarbeitet):**
+```text
+Ergänze in README.md einen Abschnitt Setup: Voraussetzungen, npm ci,
+.env-Vorlagen kopieren (mit Tabelle aller Variablen), Start in zwei
+Terminals, Prüfbefehle, Projektstruktur. Lege docs/implementation.md an:
+Struktur, technische Entscheidungen mit Begründung, Sicherheit,
+Abhängigkeiten, Abweichungen von der Architektur. Prüfe vorher mit einer
+frischen Installation (node_modules löschen, npm ci), dass die Anleitung stimmt.
+```
+
+**Ergebnis:** Abschnitt „Setup“ in der [README](../README.md), neues Dokument [implementation.md](implementation.md), Root-Skript `npm run lint`.
+
+**Review:**
+- ✅ Die Anleitung haben wir nicht nur geschrieben, sondern durchgespielt: `node_modules` gelöscht, `npm ci`, Tests und Typprüfung. Alles lief ohne Fehler, `npm audit` meldet 0 Schwachstellen.
+- ✅ `npm ci` statt `npm install` in der Anleitung, damit alle im Team dieselben Versionen aus dem Lockfile bekommen.
+- ✅ Die `.env`-Dateien sind optional, weil die Standardwerte lokal passen. Die README sagt das ausdrücklich, damit niemand am Kopieren hängen bleibt.
+
+**Verifikation:** Frische Installation mit `npm ci`, danach `npm test`, `npm run typecheck`, `npm run lint` erfolgreich.
+
+## Fazit Schritt 1
+
+Fünf kleine Commits statt eines großen Prompts. Die AI hat das Gerüst schnell erzeugt. Die wichtigen Korrekturen kamen aus dem Review: fehlender `strict`-Modus im Vite-Template, doppelte TypeScript-Version und eine Abhängigkeit, die trotz erfolgreicher Meldung nicht installiert war. Ohne die Prüfung nach jeder Iteration wären diese Fehler erst später aufgefallen.
