@@ -215,3 +215,35 @@ zu beweisen. Prüfe mit curl.
 - ⚠️ Der Server läuft auch in Produktion über `tsx`, ohne Build-Schritt. Das ist für das MVP einfach genug. Falls Render-Startzeiten zum Problem werden, ergänzen wir einen `tsc`-Build.
 
 **Verifikation:** `npm run typecheck` ohne Fehler; `curl /health` → `200 {"status":"ok"}`; `curl /foo` → `404`; Socket.IO-Handshake (`/socket.io/?EIO=4&transport=polling`) → `200`.
+
+## 11. Iteration 4: Client-Grundgerüst
+
+**Ziel:** React-App mit Vite, die eine Konstante aus `shared` anzeigt und den Server beim Laden über `/health` weckt. Commit `03 client skeleton`.
+
+**Prompt (original):**
+> *(Fortsetzung des freigegebenen Plans, Iteration 4)*
+
+**Prompt (überarbeitet):**
+```text
+Erzeuge client mit dem offiziellen Vite-Template react-ts und räume es auf:
+Demo-Inhalte, Logos und Template-CSS entfernen. Prüfe die generierten
+Einstellungen und Abhängigkeiten, statt sie blind zu übernehmen.
+Binde @keyduel/shared ein und zeige ROUND_DURATION_MS an. Rufe beim Laden
+GET {VITE_SERVER_URL}/health auf und zeige den Status. Die Seite muss auch
+ohne Server funktionieren. Server-URL nur aus client/.env.
+Noch kein Routing und kein socket.io-client.
+Prüfe: typecheck, lint, build und die Seite mit und ohne laufenden Server.
+```
+
+**Ergebnis:** `client/` mit `App.tsx`, `net/config.ts`, `net/health.ts`, `vite-env.d.ts`, `.env.example`.
+
+**Review: Was wir am Vite-Template geändert haben**
+- ❌ **Kein `strict`-Modus:** Das Template schaltet `strict` in `tsconfig.app.json` nicht ein. Damit hätte der Client schwächere Typprüfungen als `shared` und `server`. Wir haben `strict` und `noUncheckedIndexedAccess` ergänzt.
+- ❌ **Doppelte TypeScript-Version:** Das Template trägt `typescript ~7.0.2` noch einmal im Client ein. Wir haben es entfernt, damit alle Pakete die eine Version aus dem Root nutzen.
+- ❌ Demo-Dateien (Logos, Bild, `App.css`, Counter-Code), die eigene `.gitignore` und `README.md` gelöscht. Die Root-`.gitignore` deckt alles ab.
+- ✅ Den Linter `oxlint` haben wir behalten. Er ist eine einzige, schnelle Abhängigkeit und prüft die Hook-Regeln von React, die der TypeScript-Compiler nicht findet.
+- ✅ `checkServerHealth` wirft nie. Ist der Server nicht erreichbar, zeigt die Seite einen Hinweis und bleibt benutzbar. Das ist die Idee aus Phase 2, das Frontend getrennt zu hosten.
+- ✅ Der `fetch` wird beim Verlassen der Komponente abgebrochen (`AbortController`). So gibt es kein `setState` auf einer nicht mehr angezeigten Komponente.
+- Sprache der Seite auf `de` gesetzt und Titel auf „KeyDuel“.
+
+**Verifikation:** `npm run typecheck`, `npm run lint -w client` und `npm run build` ohne Fehler. Seite headless in Edge gerendert: Mit Server zeigt sie „Tipptest: 30 s“ und „Server: ok“, ohne Server „Server nicht erreichbar (Einzelspieler geht trotzdem)“. `/health` liefert `Access-Control-Allow-Origin: http://localhost:5173`.
