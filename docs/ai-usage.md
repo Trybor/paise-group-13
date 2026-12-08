@@ -158,3 +158,31 @@ Prüfe, ob .gitattributes bestehende Dateien umschreibt.
 - ✅ `.gitignore` schließt alle `.env`-Dateien aus, lässt aber `.env.example` zu. So landen keine Zugangsdaten im Repo.
 
 **Verifikation:** `git status` zeigt nur die sechs neuen Dateien.
+
+## 9. Iteration 2: Paket `shared`
+
+**Ziel:** Das gemeinsame Paket mit Datenmodell und festen MVP-Werten anlegen und Vitest einrichten. Commit `03 shared paket`.
+
+**Prompt (original):**
+> *(Fortsetzung des freigegebenen Plans, Iteration 2)*
+
+**Prompt (überarbeitet):**
+```text
+Lege das Workspace-Paket shared als @keyduel/shared an, ohne Build-Schritt
+(exports zeigt direkt auf src/index.ts). Übernimm die Typen aus
+architecture.md §7 unverändert nach src/types.ts. Lege die festen
+MVP-Werte (30 s, 3 s Countdown, max. 8 Personen) in src/constants.ts ab.
+Keine leeren Platzhalter für metrics, wordlist, events.
+Installiere typescript und vitest einmal im Root und schreibe einen
+Smoke-Test. Prüfe mit npm test und npm run typecheck.
+```
+
+**Ergebnis:** `shared/package.json`, `tsconfig.json`, `src/types.ts`, `src/constants.ts`, `src/index.ts`, `src/constants.test.ts`. TypeScript und Vitest liegen als devDependencies im Root und gelten für alle Pakete.
+
+**Review:**
+- ✅ Die Typen sind 1:1 aus der Architektur übernommen, mit den Kommentaren zu Token und Gnadenfrist.
+- ⚠️ `Lobby.players` und `Round.results` sind `Map`s. Socket.IO kann `Map`s nicht als JSON verschicken. Diese Typen sind deshalb nur für den Server-Speicher gedacht. Für die Nachrichten brauchen wir in `events.ts` eigene, flache Typen (z. B. `players: [{ id, name, connected }]` wie in §8). Das berücksichtigen wir beim Multiplayer-Schritt.
+- ✅ Imports enden auf `.ts` (`allowImportingTsExtensions`). So funktionieren sie gleich in Vite, Vitest und tsx, ohne Build.
+- ✅ `npm install` meldet 0 Schwachstellen.
+
+**Verifikation:** `npm test` → 1 Test bestanden; `npm run typecheck` ohne Fehler.
