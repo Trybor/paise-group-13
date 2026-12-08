@@ -99,3 +99,62 @@ Die C4-Diagramme haben wir selbst in draw.io gezeichnet. Die Mermaid-Entwürfe d
 ## Fazit Phase 2
 
 Am meisten hat uns die AI geholfen, wenn wir nachgefragt und widersprochen haben, nicht beim ersten Vorschlag. Faktenangaben wie Preise und Funktionen von Anbietern müssen wir immer prüfen. Die Architektur haben wir entschieden: Monolith, keine Datenbank, Frontend getrennt gehostet bei Render.
+
+---
+
+# Phase 3 – Implementierung
+
+Jede Iteration ist ein eigener Commit. Pro Iteration halten wir fest, was wir der AI tatsächlich geschrieben haben (**original**), wie der Prompt präzise formuliert aussieht (**überarbeitet**, als Vorlage für uns), was die AI geliefert hat und was wir daran geprüft oder geändert haben.
+
+## 7. Schritt 1 planen: Repository und Entwicklungsumgebung
+
+**Ziel:** Einen kleinen, prüfbaren ersten Schritt festlegen, statt die ganze App auf einmal generieren zu lassen.
+
+**Prompt (original):**
+> plane für mich den ersten schritt dieser aufgabe *(+ Aufgabenbeschreibung Phase 3)*
+>
+> *Nachtrag nach dem ersten Planentwurf:* dokumentiere gleichzeitig jede iteration und schreibe dazu einen verbesserten prompt um zu zeigen was unser team pro iteration als prompt gegeben hat
+
+**Prompt (überarbeitet):**
+```text
+Kontext: Phase 1 und 2 liegen in docs/ (mvp.md, architecture.md, ADRs).
+Aufgabe: Plane nur den ersten Schritt von Phase 3: Repository-Struktur und
+Entwicklungsumgebung. Noch keine Features.
+Vorgaben: Struktur und Technologien exakt aus architecture.md §4 und §13.
+Keine Library ohne Begründung. Keine Konfigurationswerte im Code.
+Ergebnis: Liste kleiner Iterationen, je ein Commit, jeweils mit Prüfschritt.
+Zu jeder Iteration ein Eintrag in docs/ai-usage.md mit Original-Prompt,
+überarbeitetem Prompt, Ergebnis und unserem Review.
+```
+
+**Ergebnis:** Ein Plan mit fünf Iterationen: Root-Konfiguration, `shared`, `server` mit `/health`, `client`, Dokumentation. Das Ziel ist ein „Walking Skeleton“: Alle drei Pakete starten und sind miteinander verbunden, aber es gibt noch keine Spiellogik.
+
+**Bewertung:**
+- ✅ Der Plan hält sich an die Architektur (npm Workspaces, kein Express) und verschiebt Routing und `socket.io-client` bewusst auf die Feature-Schritte.
+- ✅ Die AI hat vorab geprüft, welche Node-Version installiert ist (v26), und Abhängigkeiten wie `dotenv` und `concurrently` vermieden, weil Node und npm das selbst können.
+- ❌ Der erste Entwurf sah die Dokumentation erst am Ende vor. Wir wollten sie nach jeder Iteration, damit sie zum Git-Verlauf passt.
+
+## 8. Iteration 1: Root-Konfiguration
+
+**Ziel:** npm Workspaces und gemeinsame Einstellungen anlegen. Commit `03 workspaces & tooling`.
+
+**Prompt (original):**
+> *(Plan freigegeben, Umsetzung von Iteration 1)*
+
+**Prompt (überarbeitet):**
+```text
+Lege im Repo-Root an: package.json mit npm Workspaces shared, server, client
+und Node >= 22; Skripte dev:server, dev:client, test, typecheck, build.
+tsconfig.base.json mit strict und noUncheckedIndexedAccess.
+.gitignore (node_modules, dist, .env, aber nicht .env.example),
+.editorconfig und .gitattributes für LF-Zeilenenden, .nvmrc.
+Prüfe, ob .gitattributes bestehende Dateien umschreibt.
+```
+
+**Ergebnis:** `package.json`, `tsconfig.base.json`, `.gitignore`, `.editorconfig`, `.gitattributes`, `.nvmrc`.
+
+**Review:**
+- ⚠️ Unter Windows ist bei uns `core.autocrlf=true` gesetzt. Damit niemand gemischte Zeilenenden committet, legt `.gitattributes` LF fest. Wir haben mit `git add --renormalize .` geprüft, dass dadurch keine bestehenden Dateien geändert werden.
+- ✅ `.gitignore` schließt alle `.env`-Dateien aus, lässt aber `.env.example` zu. So landen keine Zugangsdaten im Repo.
+
+**Verifikation:** `git status` zeigt nur die sechs neuen Dateien.
