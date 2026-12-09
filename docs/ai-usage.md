@@ -612,3 +612,28 @@ Prüfe npm audit nach der Installation.
 - ⚠️ Bekannte Lücke: Wer während einer laufenden Runde neu lädt, bekommt die Wörter nicht noch einmal und steht ohne Wertung in der Rangliste. Für das MVP reicht das.
 
 **Verifikation:** `npm test -w server` → 33 Tests bestanden (davon 5 über echte Verbindungen, ca. 4 s); `npm run typecheck` ohne Fehler; `npm audit` → 0 Schwachstellen.
+
+## 25. Iteration 3.5: Refactoring – Tipptest als wiederverwendbare Komponente
+
+**Ziel:** Der Multiplayer braucht denselben Tipptest, aber mit vorgegebenen Wörtern und gemeinsamem Start nach dem Countdown. Das Verhalten des Einzelspielers soll gleich bleiben. Commit `03 refactor typing test`.
+
+**Prompt (überarbeitet):**
+```text
+Refactoring ohne Verhaltensänderung im Einzelspieler: Mache aus
+useTypingTest + SoloPage eine Komponente TypingTest(words, durationMs,
+startAt?, onFinish, onEscape?). Ohne startAt startet der Timer mit dem
+ersten Zeichen, mit startAt (performance.now) für alle gleichzeitig nach
+einem Countdown; vorher werden Tasten ignoriert. onFinish genau einmal.
+Neuer Test = neuer key statt restart-Funktion. Prüfe danach den
+Einzelspieler mit demselben Browser-Test wie in Schritt 2.
+```
+
+**Ergebnis:** `components/TypingTest.tsx` (Tastatur, Anzeige), `typing/useTypingTest.ts` mit Phase `countdown`, `SoloPage.tsx` nur noch 30 Zeilen.
+
+**Review:**
+- ✅ **Neuer Test über `key`:** Statt jeden Zustand in einer `restart`-Funktion von Hand zurückzusetzen, erzeugt React die Komponente neu. Damit kann man keinen Zustand mehr vergessen.
+- ✅ **`onFinish` über Refs:** Timer und Tastendruck lesen den aktuellen Tippzustand aus einer Ref. Mit einem Wert aus dem State hätte das Intervall einen veralteten Stand gemeldet (Stale Closure). Eine zweite Ref `finished` stellt sicher, dass das Ergebnis genau einmal gemeldet wird, auch wenn Intervall und Tastendruck gleichzeitig das Ende erkennen.
+- ✅ Im Multiplayer misst jeder Client die 30 s selbst ab dem Ende seines Countdowns (architecture.md §8). Die Uhren müssen dafür nicht synchron sein.
+- ⚠️ Beim Test lief bei uns schon ein Vite-Dev-Server auf Port 5173, der zweite Start brach ab. Wir haben geprüft, dass der laufende Server die aktuellen Dateien ausliefert, bevor wir dem Ergebnis vertraut haben.
+
+**Verifikation:** `npm run typecheck`, `npm run lint`, `npm test` ohne Fehler. Browser-Test aus Schritt 2 in Edge headless erneut: Fokus, Timer, Markierung, Ergebnis (12 richtige Zeichen, 12 / 14 = 85,7 %, 24 CPM), „Neuer Test“, alles wie vorher.
