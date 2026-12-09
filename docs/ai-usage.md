@@ -351,3 +351,25 @@ Tests: beide Fälle aus NFR-05 plus Randfälle.
 - ⚠️ Die Genauigkeit vergleichen wir mit `toBeCloseTo`, weil 11 / 12 keine endliche Dezimalzahl ist.
 
 **Verifikation:** `npm test -w shared` → 6 Tests bestanden; `npm run typecheck` ohne Fehler.
+
+## 16. Iteration 2.2: Wortliste in `shared/wordlist`
+
+**Ziel:** Pro Test eine zufällige Wortfolge aus den 200 häufigsten englischen Wörtern (FR-02). Commit `03 shared wordlist`.
+
+**Prompt (überarbeitet):**
+```text
+Lege shared/src/wordlist.ts an: Liste der 200 häufigsten englischen Wörter
+(nur a–z) und randomWords(count, list, random). Der Zufallsgenerator soll
+austauschbar sein, damit Tests deterministisch sind. Lege die Anzahl Wörter
+pro Test als Konstante in constants.ts ab und begründe den Wert.
+Tests: 200 eindeutige Einträge, nur Kleinbuchstaben, feste Folge mit festem Zufall.
+```
+
+**Ergebnis:** `wordlist.ts`, `wordlist.test.ts`, Konstante `WORDS_PER_TEST = 100` (reicht für 200 WPM in 30 s).
+
+**Review: Was wir am AI-Code geändert haben**
+- ❌ **Index außerhalb der Liste:** Der erste Entwurf war `list[Math.floor(random() * list.length)]!`. Das `!` hat die Warnung von `noUncheckedIndexedAccess` stummgeschaltet. Liefert ein eingesetzter Generator genau `1`, wäre der Index gleich `list.length` und das Ergebnis `undefined`, ohne dass TypeScript oder ein Test das gemerkt hätte. Mit `Math.random()` passiert das nie, mit einem Test-Generator aber schon. Jetzt wird der Index begrenzt, und ein eigener Test prüft den Fall `random = () => 1`.
+- ⚠️ **Herkunft der Liste:** Die Wörter stammen aus dem Trainingswissen der AI und entsprechen gängigen Häufigkeitslisten. Die genaue Rangfolge haben wir nicht nachgeprüft. Für „leichte Wörter“ reicht das, für eine Sprachauswahl (US-07) würden wir eine Quelle angeben.
+- ✅ Der Test prüft, dass alle 200 Wörter verschieden sind. Doppelte Einträge wären beim Abtippen einer AI-Liste ein typischer Fehler.
+
+**Verifikation:** `npm test -w shared` → 11 Tests bestanden; `npm run typecheck` ohne Fehler.
