@@ -301,3 +301,53 @@ Berücksichtige, dass wir unter Windows/PowerShell arbeiten.
 ## Fazit Schritt 1
 
 Fünf kleine Commits statt eines großen Prompts. Die AI hat das Gerüst schnell erzeugt. Die wichtigen Korrekturen kamen aus dem Review: fehlender `strict`-Modus im Vite-Template, doppelte TypeScript-Version und eine Abhängigkeit, die trotz erfolgreicher Meldung nicht installiert war. Ohne die Prüfung nach jeder Iteration wären diese Fehler erst später aufgefallen.
+
+---
+
+# Phase 3 – Schritt 2: Einzelspieler
+
+## 14. Schritt 2 planen und Branch-Strategie
+
+**Ziel:** Den Einzelspieler (US-01–03) in kleinen, prüfbaren Iterationen umsetzen und die Pull Requests so schneiden, dass sie später nacheinander gemerged werden können.
+
+**Prompt (original):**
+> 1. Checke ob der pull request akzeptiert wurde. 2. Checke ob ich mich im richtigen branch befinde. 3. Mache die nächste iteration um das MVP weiterzumachen. 4. Pull requests können erst später akzeptiert werden, kannst du jede iteration so pushen, dass die pull requests einfach nacheinander akzeptiert werden können? *(+ Aufgabenbeschreibung Phase 3)*
+
+**Prompt (überarbeitet):**
+```text
+Prüfe mit gh, ob PR #2 gemerged ist, und ob der aktuelle Branch noch der
+richtige ist. Plane dann Schritt 2 aus docs/implementation.md (Einzelspieler,
+US-01–03) als Folge kleiner Commits mit Prüfschritt. Neuer Branch pro Schritt,
+abgezweigt vom vorherigen Schritt, PR immer gegen main, damit die PRs
+unabhängig vom Review-Zeitpunkt in Reihenfolge gemerged werden können.
+```
+
+**Ergebnis:**
+- PR #2 war bereits gemerged (Merge-Commit), lokal war `main` aber noch alt, und wir standen noch auf dem gemergten Branch `phase-3-implementierung`. Neuer Branch: `phase-3-einzelspieler` vom aktualisierten `main`.
+- Branch-Strategie „gestapelte PRs“: Schritt 3 zweigt später von `phase-3-einzelspieler` ab, zielt aber auch auf `main`. Weil wir mit Merge-Commits mergen, zeigt der spätere PR nach dem Merge des vorherigen nur noch seine eigenen Commits.
+- Plan mit fünf Iterationen: Kennzahlen, Wortliste, TypingEngine, Seite, Doku.
+
+**Review:**
+- ✅ Die AI hat den gemergten Stand mit `gh pr view` geprüft, statt sich auf den lokalen `main` zu verlassen. Der war veraltet.
+- ⚠️ Die AI hatte zwei Varianten angeboten: ein PR pro Commit oder ein PR pro Schritt. Wir haben „ein PR pro Schritt“ gewählt, damit die Reviews überschaubar bleiben.
+
+## 15. Iteration 2.1: Kennzahlen in `shared/metrics`
+
+**Ziel:** WPM, CPM und Genauigkeit als reine Funktionen, mit den Testfällen aus NFR-05. Commit `03 shared metrics`.
+
+**Prompt (überarbeitet):**
+```text
+Lege shared/src/metrics.ts an: reine Funktionen wpm, cpm, accuracy und
+summarize(stats, durationMs) nach den Formeln aus requirements.md.
+Werte ungerundet zurückgeben, gerundet wird in der UI. Keine Division durch 0.
+Tests: beide Fälle aus NFR-05 plus Randfälle.
+```
+
+**Ergebnis:** `metrics.ts`, `metrics.test.ts`, neuer Typ `ResultSummary` in `types.ts` (wird später auch für die Rangliste gebraucht).
+
+**Review:**
+- ✅ Die Testfälle sind wörtlich NFR-05: `the cat sat` ergibt 2,2 WPM, 11 CPM und 100 %. `thx⌫e cat sat` ergibt 11 / 12 = 91,7 %.
+- ✅ Ohne Anschläge liefert `accuracy` 0 statt `NaN`. Eine Dauer ≤ 0 wirft einen Fehler, statt still `Infinity` anzuzeigen.
+- ⚠️ Die Genauigkeit vergleichen wir mit `toBeCloseTo`, weil 11 / 12 keine endliche Dezimalzahl ist.
+
+**Verifikation:** `npm test -w shared` → 6 Tests bestanden; `npm run typecheck` ohne Fehler.
