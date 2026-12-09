@@ -417,3 +417,45 @@ toStats. Begrenze überzählige Zeichen pro Wort und ergänze isComplete.
 - ⚠️ Festgelegt und dokumentiert: Übersprungene Zeichen (`th␣`) zählen weder als richtig noch als falsch, nur die Leertaste ist ein Fehler. Das ist eine Entscheidung, keine Vorgabe aus den Anforderungen.
 
 **Verifikation:** `npm test` → alle Tests bestanden (Client: 11); `npm run typecheck`, `npm run lint` ohne Fehler.
+
+## 18. Iteration 2.4: Einzelspieler-Seite
+
+**Ziel:** Die Startseite zeigt sofort einen Tipptest mit Restzeit, Live-Markierung und Ergebnis (US-01–03). Commit `03 solo seite`.
+
+**Prompt (überarbeitet):**
+```text
+Baue die Einzelspieler-Seite auf der Engine auf, ohne neue Abhängigkeit:
+- Hook useTypingTest(durationMs): Timer startet mit dem ersten Tastendruck,
+  Ende über Zeitstempel (performance.now), nicht über gezählte Intervalle.
+  Nach Ablauf Eingaben ignorieren. Ergebnis mit summarize aus shared.
+- WordDisplay: Zeichen nach markWord einfärben, Fehler zusätzlich
+  unterstreichen, aktuelle Zeile sichtbar halten.
+- ResultView: WPM, CPM, Genauigkeit, richtige und falsche Zeichen,
+  gerundet erst hier. Button "Neuer Test".
+- Eingabe über ein unsichtbares, fokussiertes <input>.
+Prüfe die Seite im echten Browser, nicht nur mit Unit-Tests.
+```
+
+**Ergebnis:** `typing/useTypingTest.ts`, `pages/SoloPage.tsx`, `components/WordDisplay.tsx`, `components/ResultView.tsx`, Styles in `index.css`. `App.tsx` zeigt jetzt die Einzelspieler-Seite und weiterhin den Server-Status.
+
+**Review: Was wir geändert haben**
+- ❌ **Fokus-Falle:** Der Entwurf hat den Fokus bei `onBlur` während der Runde sofort zurück ins Eingabefeld gesetzt. Dann kommt man mit der Tastatur nicht mehr aus dem Feld heraus, was für die Barrierefreiheit schlecht ist. Gestrichen: Ein Klick auf den Text holt den Fokus zurück.
+- ❌ **Linter-Warnung `set-state-in-effect`:** Das vorzeitige Ende („alle Wörter getippt“) lief über einen `useEffect`, der bei jeder Änderung `finish()` aufrufen konnte. Das ist ein zusätzlicher Render und schwer nachzuvollziehen. Weil das Ende direkt aus dem Tastendruck folgt, prüft jetzt `handleKey` den neuen Zustand. Gefunden hat das `oxlint`, nicht die AI.
+- ✅ **Zeit über Zeitstempel:** Das Intervall (100 ms) aktualisiert nur die Anzeige. Ob die Zeit abgelaufen ist, entscheidet `performance.now()`. Kommt ein Tastendruck nach Ablauf, aber vor dem nächsten Intervall, wird er trotzdem abgewiesen. So hat jede Person genau 30 s, auch wenn der Browser das Intervall verzögert.
+- ✅ Backspace startet den Timer nicht. Tasten mit Strg/Alt/Meta (z. B. Strg+R) bleiben beim Browser.
+- ✅ Keine neue Abhängigkeit, `npm audit` meldet 0 Schwachstellen.
+
+**Verifikation:**
+- `npm test`, `npm run typecheck`, `npm run lint`, `npm run build` ohne Fehler.
+- **Im Browser geprüft:** Die AI hat Edge headless über das DevTools-Protokoll gesteuert, echte Tastendrücke geschickt und den DOM ausgelesen. Eingabe: erstes Wort mit Tippfehler und Backspace, zweites Wort richtig, drittes Wort mit unkorrigiertem Fehler.
+
+  | Prüfung | Ergebnis |
+  |---|---|
+  | Fokus beim Laden | im Eingabefeld ✅ |
+  | Timer vor dem ersten Zeichen / danach | 30 s / 29 s ✅ |
+  | Falsches Zeichen | markiert und unterstrichen ✅ |
+  | Ergebnis nach 30 s | 14 richtige, 1 falsches Zeichen, 87,5 % (14 von 16 Anschlägen), 28 CPM, 6 WPM: stimmt mit der Handrechnung überein ✅ |
+  | Tippen nach Ablauf | wird ignoriert ✅ |
+  | „Neuer Test“ | neue Wörter, Timer 30 s, Fokus wieder im Feld ✅ |
+
+- ⚠️ Geprüft nur in Edge. Chrome und Firefox prüfen wir selbst (Abnahme-Demo).
