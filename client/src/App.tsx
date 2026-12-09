@@ -1,6 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type MouseEvent } from 'react';
 import { checkServerHealth, type ServerStatus } from './net/health.ts';
-import { SoloPage } from './pages/SoloPage.tsx';
+import { HomePage } from './pages/HomePage.tsx';
+import { LobbyPage } from './pages/LobbyPage.tsx';
+import { lobbyCodeFromPath, navigate, usePath } from './router.ts';
 
 const STATUS_TEXT: Record<ServerStatus, string> = {
   checking: 'Server wird geweckt …',
@@ -10,6 +12,7 @@ const STATUS_TEXT: Record<ServerStatus, string> = {
 
 export default function App() {
   const [status, setStatus] = useState<ServerStatus>('checking');
+  const code = lobbyCodeFromPath(usePath());
 
   // Weckt den Server schon beim Laden, damit er für den Multiplayer bereit ist (docs/hosting.md).
   useEffect(() => {
@@ -20,10 +23,20 @@ export default function App() {
     return () => controller.abort();
   }, []);
 
+  function goHome(event: MouseEvent) {
+    event.preventDefault();
+    navigate('/');
+  }
+
   return (
     <main>
-      <h1>KeyDuel</h1>
-      <SoloPage />
+      <h1>
+        <a href="/" onClick={goHome}>
+          KeyDuel
+        </a>
+      </h1>
+      {/* key: Wechsel zu einer anderen Lobby startet die Seite frisch. */}
+      {code ? <LobbyPage key={code} code={code} /> : <HomePage />}
       <p className="status">{STATUS_TEXT[status]}</p>
     </main>
   );

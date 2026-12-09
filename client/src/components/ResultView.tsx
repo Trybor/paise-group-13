@@ -1,25 +1,23 @@
 import type { ResultSummary } from '@keyduel/shared';
+import { formatAccuracy, formatSpeed } from '../format.ts';
 
 interface Props {
   result: ResultSummary;
   onRestart: () => void;
 }
 
-const oneDecimal = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 1 });
-const integer = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 });
-
-/** Ergebnis eines Tests (US-03). Die Werte werden erst hier gerundet. */
+/** Ergebnis eines Tests (US-03). */
 export function ResultView({ result, onRestart }: Props) {
   return (
     <section className="result" aria-live="polite">
       <h2>Ergebnis</h2>
       <dl>
         <dt>WPM</dt>
-        <dd>{integer.format(result.wpm)}</dd>
+        <dd>{formatSpeed(result.wpm)}</dd>
         <dt>CPM</dt>
-        <dd>{integer.format(result.cpm)}</dd>
+        <dd>{formatSpeed(result.cpm)}</dd>
         <dt>Genauigkeit</dt>
-        <dd>{oneDecimal.format(result.accuracy)} %</dd>
+        <dd>{formatAccuracy(result.accuracy)}</dd>
         <dt>Richtige Zeichen</dt>
         <dd>{result.correctChars}</dd>
         <dt>Falsche Zeichen</dt>

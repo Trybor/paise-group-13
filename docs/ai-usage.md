@@ -487,3 +487,235 @@ Die wichtigsten Korrekturen kamen wieder aus Tests und Werkzeugen, nicht aus dem
 - Der Linter hat einen unnötigen Effekt gefunden, das Review eine Fokus-Falle.
 
 Die TypingEngine ist bewusst in zwei Durchgängen entstanden: erst die Regeln mit Tests, dann das Refactoring (`markWord`) für die Anzeige. Damit ist der erste Must-Teil des MVP (US-01–03) fertig. Als Nächstes folgt der Multiplayer (Schritt 3) auf einem eigenen Branch.
+
+---
+
+# Phase 3 – Schritt 3: Multiplayer
+
+## 20. Schritt 3 planen
+
+**Prompt (original):**
+> mache die nächste iteration mit dem multiplayer
+
+**Prompt (überarbeitet):**
+```text
+Setze Schritt 3 aus docs/implementation.md um: Multiplayer nach
+architecture.md §6–9 (Events, Fehlercodes, Sonderfälle). PR #3 ist noch
+offen, deshalb neuer Branch phase-3-multiplayer von phase-3-einzelspieler,
+PR gegen main. Kleine Commits in dieser Reihenfolge: shared (Events,
+Validierung) -> Server-Logik ohne Netzwerk mit Tests -> Gateway mit
+Integrationstest -> Client. Jede neue Abhängigkeit begründen.
+```
+
+**Ergebnis:** Sieben Iterationen: Events und Validierung, LobbyService, RoundService, Gateway, Refactoring der Tipp-Komponente, Lobby-Seite, Doku. Die Server-Logik kennt Socket.IO nicht, sie meldet Änderungen über ein `Notifier`-Interface. So lässt sie sich ohne Netzwerk testen.
+
+## 21. Iteration 3.1: Events und Eingabeprüfung in `shared`
+
+**Ziel:** Nachrichtentypen aus architecture.md §8 und Prüfregeln, die Client und Server gemeinsam nutzen. Commit `03 shared events & validierung`.
+
+**Prompt (überarbeitet):**
+```text
+Lege shared/src/events.ts an: Fehlercodes, Ack-Typ, alle Events aus
+architecture.md §8 als Socket.IO-Interfaces (ClientToServerEvents,
+ServerToClientEvents). Nur flache Typen, keine Maps, kein Token in
+Nachrichten an alle. Lege shared/src/validation.ts an: normalizeName (1–20
+Zeichen), normalizeLobbyCode, isValidStats (Typen + Plausibilität).
+Neue Konstanten (Gnadenfrist, Puffer, 30 min Inaktivität) nach constants.ts.
+```
+
+**Ergebnis:** `events.ts`, `validation.ts` mit 7 Tests, neue Konstanten.
+
+**Review:**
+- ✅ Die Typen von Socket.IO gelten nur beim Kompilieren. Ein manipulierter Client kann trotzdem alles schicken. Deshalb gibt es `validation.ts` für die Prüfung zur Laufzeit.
+- ⚠️ **Namenslänge:** `name.length` hätte Emojis doppelt gezählt (UTF-16). Wir zählen Code Points (`[...name].length`), ein Test prüft 20 Emojis.
+- ✅ Unsichtbare Zeichen (z. B. Zero-Width-Space) sind im Namen verboten, damit niemand einen leeren oder gleich aussehenden Namen erzeugt.
+- ✅ Im Lobby-Code fehlen 0/O und 1/I, damit man ihn auch abtippen kann. Mit 32 Zeichen bleibt es bei ca. 1 Mrd. Möglichkeiten (architecture.md §10).
+- ⚠️ `isValidStats` verhindert unsinnige Werte (negativ, Kommazahlen, mehr Zeichen als Anschläge, über 30 Anschläge/s). Gegen Schummeln schützt es nicht, das bleibt ein akzeptiertes Risiko (architecture.md §11).
+
+**Verifikation:** `npm test -w shared` → 18 Tests bestanden; `npm run typecheck` ohne Fehler.
+
+## 22. Iteration 3.2: LobbyService
+
+**Ziel:** Lobbys erstellen, beitreten, verlassen, Gnadenfrist und Löschen nach Inaktivität, ohne Netzwerk testbar. Commit `03 lobby service`.
+
+**Prompt (überarbeitet):**
+```text
+Lege server/src/lobby/ an: ids.ts (Code, ID, Token mit node:crypto),
+store.ts (Map Code -> Lobby), view.ts (lobby:state ohne Token),
+service.ts (create, join, rejoin, leave, disconnect mit 10 s Gnadenfrist,
+sweepInactive nach 30 min). Änderungen über ein Notifier-Interface melden,
+kein Socket.IO im Service. Alle Regeln aus architecture.md §9 als Tests,
+Timer mit vi.useFakeTimers.
+```
+
+**Ergebnis:** `lobby/ids.ts`, `store.ts`, `view.ts`, `service.ts`, `notifier.ts`, Test-Hilfe `test/recorder.ts`, 14 Tests.
+
+**Review:**
+- ✅ Codes und Tokens kommen aus `node:crypto`. Mit `Math.random` ließe sich ein Token erraten und z. B. der Host übernehmen.
+- ✅ `toLobbyState` kopiert die Felder einzeln, statt `...player` zu verwenden. Sonst würde das Token an alle gehen. Ein Test prüft, dass es nicht im JSON steht.
+- ✅ Der Service nimmt `unknown` an und prüft selbst (`normalizeName`, `normalizeLobbyCode`). So muss sich das Gateway nicht darum kümmern, ob es an alles gedacht hat.
+- ⚠️ Getrennte Personen in der Gnadenfrist belegen ihren Platz weiter. Sonst könnte jemand, der kurz neu lädt, wegen `FULL` nicht zurück.
+- ⚠️ Doppelte Namen sind erlaubt. Personen werden über die ID unterschieden, die Anforderungen verlangen nichts anderes.
+
+**Verifikation:** `npm test -w server` → 14 Tests bestanden; `npm run typecheck` ohne Fehler.
+
+## 23. Iteration 3.3: RoundService und Rangliste
+
+**Ziel:** Runde starten, Countdown, Ergebnisse sammeln, Rangliste. Commit `03 round service`.
+
+**Prompt (überarbeitet):**
+```text
+Lege server/src/round/service.ts an: start (nur Host, >= 2 verbundene,
+Phase waiting/results), Countdown 3 s, Frist Start + 30 s + 5 s,
+submit mit Fehlercodes aus architecture.md §8, Rangliste nach WPM, bei
+Gleichstand Genauigkeit, Fehlende ohne Wertung am Ende. Der LobbyService
+soll den RoundService informieren, wenn jemand geht oder die Lobby endet,
+ohne dass die beiden sich gegenseitig importieren. Tests für alle Regeln
+aus §9, Wörter im Test fest vorgeben.
+```
+
+**Ergebnis:** `round/service.ts`, 14 Tests. Der LobbyService bekommt ein kleines Interface `LobbyHooks` (`playersChanged`, `closed`), das der RoundService erfüllt.
+
+**Review:**
+- ✅ Kein gegenseitiger Import: Der LobbyService kennt nur das Interface. Ohne Hooks (z. B. in den Lobby-Tests) gibt es leere Standard-Hooks.
+- ⚠️ **Entscheidung zu Verbindungsabbrüchen:** Die AI hatte zuerst vorgeschlagen, getrennte Personen sofort nicht mehr abzuwarten. Dann ginge das Ergebnis verloren, wenn jemand nach einem kurzen Netzwerkausfall wieder verbunden ist. Wir warten deshalb auf alle, die noch in der Lobby sind, auch während der Gnadenfrist. Spätestens die Frist (+5 s) oder das Entfernen nach 10 s beendet die Runde. Beide Fälle haben einen Test.
+- ⚠️ `round:result` mit `roundNr: '1'` (String) wird als `WRONG_ROUND` abgelehnt. Der Vergleich ist `!==` ohne Umwandlung, der Test prüft das.
+- ✅ Doppelt gesendete Ergebnisse überschreiben das erste nicht.
+- ❌ **Test ohne Aussage:** Ein generierter Test enthielt `expect(others).toHaveLength(2)`. Das prüft nichts, die Zeile stand nur da, damit die Variable benutzt wird. Wir haben den Test so umgebaut, dass er die Antwort auf das zweite Ergebnis prüft.
+- ⚠️ Der Test „Host verlässt während der Runde“ würde auch ohne den `closed`-Hook bestehen, weil `finish` zusätzlich prüft, ob die Lobby noch existiert. Beides bleibt drin: Der Hook räumt die Timer auf, die Prüfung ist eine zweite Absicherung.
+
+**Verifikation:** `npm test -w server` → 28 Tests bestanden; `npm run typecheck` ohne Fehler.
+
+## 24. Iteration 3.4: Gateway und Integrationstest
+
+**Ziel:** Socket.IO-Events an die Services anbinden und den Demo-Ablauf über echte Verbindungen testen. Commit `03 socket gateway`.
+
+**Prompt (überarbeitet):**
+```text
+Lege server/src/gateway.ts an: alle Events aus architecture.md §8, jede
+Anfrage bekommt genau ein Ack, Fehler im Handler führen nicht zum Absturz.
+Die Person einer Verbindung steht nur in socket.data. Trenne den Aufbau
+des Servers (app.ts) vom Start (index.ts), damit ein Test einen Server
+auf Port 0 starten kann. Integrationstest mit socket.io-client:
+Demo aus mvp.md, Host verlässt, Neu laden mit Token, kaputte Payloads.
+Prüfe npm audit nach der Installation.
+```
+
+**Ergebnis:** `gateway.ts`, `app.ts`, `socketNotifier.ts`, `types.ts`, `index.ts` verkleinert, Integrationstest `gateway.test.ts` (5 Tests). Neue Dev-Abhängigkeit `socket.io-client` (dasselbe Projekt wie `socket.io`, wird im Client ohnehin gebraucht).
+
+**Review: Was wir geändert haben**
+- ❌ **Sicherheitslücke in einer Abhängigkeit:** Nach `npm install socket.io-client` meldete `npm audit` 3 Schwachstellen (high) in `ws` (GHSA-37g9-w4hg-h9qr, Speicher-DoS). Ursache: Auch die neueste Version von `engine.io-client` pinnt `ws` auf `~8.21.0`, behoben ist es erst ab 8.22.3. Der Vorschlag von `npm audit fix --force` war, `socket.io-client` auf 4.2.0 **zurückzustufen**. Das haben wir abgelehnt. Stattdessen erzwingt ein `overrides`-Eintrag in der Root-`package.json` `ws ^8.22.3`. Das ist dieselbe Major-Version, die der Server schon nutzt (8.23.1). Danach: 0 Schwachstellen, alle Tests grün. Den Override entfernen wir, sobald `engine.io-client` selbst aktualisiert.
+- ❌ **Override griff zuerst nicht:** npm hat die alte `ws`-Version aus `package-lock.json` immer wieder hergestellt. Erst nach dem Löschen des veralteten Lock-Eintrags hat npm neu aufgelöst. Lehre wie in Schritt 1: Nach jeder Installation prüfen (`npm ls ws`, `npm audit`), nicht der Ausgabe von `npm install` vertrauen.
+- ❌ **CORS schützt WebSockets nicht:** Die Architektur sagt „CORS erlaubt nur die Domain des Frontends“. Browser wenden CORS aber nicht auf WebSocket-Verbindungen an. Eine fremde Webseite hätte sich also trotzdem verbinden können. Jetzt prüft `allowRequest` den `Origin`-Header selbst, ein Test verbindet sich mit `https://evil.example` und wird abgelehnt.
+- ✅ **Reihenfolge beim Beitritt:** Der Service meldet `lobby:state` an den Room, bevor die neue Verbindung im Room ist. Deshalb schickt das Gateway nach dem Beitritt den Zustand noch einmal direkt an die neue Verbindung. Ohne das hätte die erstellende Person ihre eigene Lobby zunächst nicht gesehen.
+- ✅ Alte Verbindungen (z. B. zweiter Tab) verlieren ihre Zuordnung, und ihr `disconnect` trennt nicht die neue Verbindung.
+- ⚠️ Bekannte Lücke: Wer während einer laufenden Runde neu lädt, bekommt die Wörter nicht noch einmal und steht ohne Wertung in der Rangliste. Für das MVP reicht das.
+
+**Verifikation:** `npm test -w server` → 33 Tests bestanden (davon 5 über echte Verbindungen, ca. 4 s); `npm run typecheck` ohne Fehler; `npm audit` → 0 Schwachstellen.
+
+## 25. Iteration 3.5: Refactoring – Tipptest als wiederverwendbare Komponente
+
+**Ziel:** Der Multiplayer braucht denselben Tipptest, aber mit vorgegebenen Wörtern und gemeinsamem Start nach dem Countdown. Das Verhalten des Einzelspielers soll gleich bleiben. Commit `03 refactor typing test`.
+
+**Prompt (überarbeitet):**
+```text
+Refactoring ohne Verhaltensänderung im Einzelspieler: Mache aus
+useTypingTest + SoloPage eine Komponente TypingTest(words, durationMs,
+startAt?, onFinish, onEscape?). Ohne startAt startet der Timer mit dem
+ersten Zeichen, mit startAt (performance.now) für alle gleichzeitig nach
+einem Countdown; vorher werden Tasten ignoriert. onFinish genau einmal.
+Neuer Test = neuer key statt restart-Funktion. Prüfe danach den
+Einzelspieler mit demselben Browser-Test wie in Schritt 2.
+```
+
+**Ergebnis:** `components/TypingTest.tsx` (Tastatur, Anzeige), `typing/useTypingTest.ts` mit Phase `countdown`, `SoloPage.tsx` nur noch 30 Zeilen.
+
+**Review:**
+- ✅ **Neuer Test über `key`:** Statt jeden Zustand in einer `restart`-Funktion von Hand zurückzusetzen, erzeugt React die Komponente neu. Damit kann man keinen Zustand mehr vergessen.
+- ✅ **`onFinish` über Refs:** Timer und Tastendruck lesen den aktuellen Tippzustand aus einer Ref. Mit einem Wert aus dem State hätte das Intervall einen veralteten Stand gemeldet (Stale Closure). Eine zweite Ref `finished` stellt sicher, dass das Ergebnis genau einmal gemeldet wird, auch wenn Intervall und Tastendruck gleichzeitig das Ende erkennen.
+- ✅ Im Multiplayer misst jeder Client die 30 s selbst ab dem Ende seines Countdowns (architecture.md §8). Die Uhren müssen dafür nicht synchron sein.
+- ⚠️ Beim Test lief bei uns schon ein Vite-Dev-Server auf Port 5173, der zweite Start brach ab. Wir haben geprüft, dass der laufende Server die aktuellen Dateien ausliefert, bevor wir dem Ergebnis vertraut haben.
+
+**Verifikation:** `npm run typecheck`, `npm run lint`, `npm test` ohne Fehler. Browser-Test aus Schritt 2 in Edge headless erneut: Fokus, Timer, Markierung, Ergebnis (12 richtige Zeichen, 12 / 14 = 85,7 %, 24 CPM), „Neuer Test“, alles wie vorher.
+
+## 26. Iteration 3.6: Lobby-Seite im Client
+
+**Ziel:** Lobby erstellen, per Link beitreten, gemeinsam tippen, Rangliste, weitere Runde (US-04, US-05). Commit `03 client lobby`.
+
+**Prompt (überarbeitet):**
+```text
+Baue den Multiplayer im Client:
+- net/socket.ts: eine typisierte Socket.IO-Verbindung, erst bei Bedarf
+  aufbauen; Anfragen mit Timeout, die nie werfen.
+- Token im sessionStorage, nach (Neu-)Verbinden automatisch lobby:rejoin.
+- Routing nur für / und /lobby/:code, ohne Router-Bibliothek.
+- Startseite: Einzelspieler + "Lobby erstellen". Lobby-Seite: Name eingeben,
+  Mitglieder, Link kopieren, Start nur für den Host ab 2 Personen,
+  Countdown + TypingTest, Rangliste, nächste Runde, verlassen.
+- Fehlercodes als verständliche Meldungen.
+Prüfe die Demo aus mvp.md mit zwei Browser-Tabs.
+```
+
+**Ergebnis:** `net/socket.ts`, `net/session.ts`, `router.ts`, `lobby/useLobby.ts`, `lobby/messages.ts`, `pages/HomePage.tsx`, `pages/LobbyPage.tsx`, Komponenten `NameForm`, `PlayerList`, `InviteLink`, `RankingTable`, `format.ts`. Neue Abhängigkeit im Client: `socket.io-client`.
+
+**Review:**
+- ❌ **Doppelter Cast:** Der erste Entwurf von `request()` hatte `socket.timeout(...) as unknown as KeyDuelSocket`. Ein solcher Cast schaltet die Typprüfung ab, und sie würde Fehler zwischen Client und Server nicht mehr melden. Mit dem Typ `ReturnType<KeyDuelSocket['timeout']>` geht es ohne Cast.
+- ✅ **Kein `leave` beim Verlassen der Seite:** Es lag nahe, im Cleanup des Effekts `lobby:leave` zu schicken. Im React-StrictMode wird der Effekt beim Entwickeln aber einmal auf- und wieder abgebaut, dann würde der Host seine eigene Lobby sofort schließen. `leave` gibt es deshalb nur über den Button. Wer einfach weg navigiert, bleibt verbunden, und beim Erstellen einer neuen Lobby verlässt das Gateway die alte.
+- ✅ Kein `react-router`: Für zwei Seiten reichen 30 Zeilen mit `useSyncExternalStore` und `history.pushState`.
+- ✅ Der Name wird im Formular mit derselben Funktion geprüft wie auf dem Server (`normalizeName`). `maxLength` am Eingabefeld haben wir bewusst weggelassen, weil es UTF-16-Einheiten zählt und z. B. Emojis zu früh abschneiden würde.
+- ✅ Der Host muss das Verlassen bestätigen, weil die Lobby dann für alle endet.
+- ⚠️ Wer während einer Runde neu lädt, sieht „Du spielst ab der nächsten Runde mit“ (bekannte Lücke aus Iteration 3.4).
+
+**Verifikation:** `npm run typecheck`, `npm run lint`, `npm run build` ohne Fehler. **Abnahme-Demo im Browser:** Zwei getrennte Tabs (Anna, Ben) in Edge headless, gesteuert über das DevTools-Protokoll, gegen den lokalen Server:
+
+| Prüfung | Ergebnis |
+|---|---|
+| Lobby erstellen → URL `/lobby/F6SFW7`, Einladungslink | ✅ |
+| Ben öffnet Link, leerer Name wird abgelehnt, Beitritt mit Name | ✅ |
+| Anna sieht Ben (Host- und „du“-Markierung), Ben hat keinen Start-Button | ✅ |
+| Ben lädt neu und ist weiter in der Lobby (Token) | ✅ |
+| Countdown 3-2-1 bei beiden, gleiche Wörter, Tasten im Countdown ignoriert | ✅ |
+| Rangliste bei beiden gleich: Anna 4 WPM (10 Zeichen), Ben 2 WPM (5 Zeichen) = Handrechnung | ✅ |
+| Zweite Runde mit neuen Wörtern | ✅ |
+| Host verlässt → Ben sieht „Der Host hat die Lobby verlassen.“ | ✅ |
+| Unbekannte Lobby → „Diese Lobby gibt es nicht (mehr).“ | ✅ |
+
+⚠️ Getestet in Edge, auf einem Rechner. Chrome, Firefox und zwei Geräte in verschiedenen Netzen (NFR-02) prüfen wir selbst.
+
+## 27. Iteration 3.7: Dokumentation Multiplayer
+
+**Ziel:** Architektur der Umsetzung, Regeln, Sicherheitsmaßnahmen, Abweichungen und Prüfschritte festhalten. Commit `03 docs multiplayer`.
+
+**Prompt (überarbeitet):**
+```text
+Ergänze docs/implementation.md um Schritt 3: Schichten und Datenfluss,
+Regeln aus architecture.md §9 mit dem Test, der sie prüft, Entscheidungen,
+bekannte Einschränkungen, Sicherheit, neue Abhängigkeiten inkl. Override,
+alle Abweichungen von architecture.md §8 und §13. README: manuelle
+Prüfung des Multiplayers als Abnahme-Demo, auch mit zwei Geräten.
+Prüfe die Setup-Anleitung vorher in einem frischen Klon mit npm ci.
+```
+
+**Ergebnis:** Abschnitt „Multiplayer“ in [implementation.md](implementation.md) mit Regeltabelle und Testverweisen, sechs dokumentierte Abweichungen, README-Abschnitt „4. Multiplayer“ mit Anleitung für zwei Geräte.
+
+**Review:**
+- ✅ **Frischer Klon:** `git clone`, `npm ci`, `npm audit` (0), `npm test` (62 Tests), `npm run typecheck`, `npm run build` ohne Fehler. Damit ist sicher, dass Lockfile und Override zusammenpassen. Den Klon haben wir in einem eigenen Ordner gemacht, damit laufende Dev-Server nicht gestört werden.
+- ✅ Die Abweichungen von der API in §8 (`result: … | null`, neue Fehlercodes `NOT_IN_LOBBY` und `INVALID_INPUT`) haben wir erst beim Gegenlesen von architecture.md gegen den Code gefunden. Sie sind jetzt dokumentiert.
+- ✅ Anleitung für zwei Geräte ergänzt: Ohne angepasste `CLIENT_ORIGIN` würde die neue Origin-Prüfung die Verbindung vom zweiten Gerät ablehnen.
+- ⚠️ Die README-Zeile „Server stoppen und neu starten“ beschreibt das Verhalten laut Code (`lobby:rejoin` → `NOT_FOUND`). Die AI hat sie nicht im Browser getestet, weil der Dev-Server in unserem Terminal lief.
+
+## Fazit Schritt 3
+
+Alle Must-Stories (US-01–05) sind umgesetzt. Die Demo aus mvp.md läuft im Browser.
+
+Was gut funktioniert hat:
+- Zuerst die Server-Logik ohne Netzwerk, mit 28 Unit-Tests, erst dann das Gateway. Der Integrationstest mit echten Verbindungen lief danach auf Anhieb.
+- Die Browser-Prüfung mit zwei Tabs hat die ganze Demo abgedeckt, inklusive Neuladen und Host-Weggang.
+
+Was wir korrigieren mussten:
+- **Sicherheit:** `npm audit` hat nach dem Installieren von `socket.io-client` eine Lücke gefunden. Der automatische Vorschlag der Werkzeuge (Downgrade auf 4.2.0) wäre falsch gewesen. Außerdem hat die Origin-Prüfung für WebSockets gefehlt, obwohl die Architektur „CORS nur für das Frontend“ verspricht.
+- **Typsicherheit:** ein doppelter Cast (`as unknown as`), der die Prüfung zwischen Client und Server ausgehebelt hätte.
+- **Test ohne Aussage:** ein generierter Test, der nichts geprüft hat.
+- **Design:** Getrennte Personen werden abgewartet, damit ihr Ergebnis nach einem kurzen Verbindungsabbruch nicht verloren geht.
+
+Offen für die Abnahme: Chrome, Firefox und zwei Geräte in verschiedenen Netzen (NFR-02, NFR-03).
