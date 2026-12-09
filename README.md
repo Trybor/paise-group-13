@@ -21,6 +21,18 @@ Eine im Semester umsetzbare Web-App, mit der man
 1. alleine einen Tipptest machen und das Ergebnis sehen kann und
 2. per Einladungslink mit anderen gleichzeitig tippen und die Ergebnisse vergleichen kann.
 
+## Funktionen (MVP)
+
+| Funktion | Story |
+|---|---|
+| Tipptest direkt auf der Startseite, ohne Anmeldung, 30 s, Timer ab dem ersten Zeichen | US-01 |
+| Live-Markierung richtiger und falscher Zeichen, Backspace im aktuellen Wort | US-02 |
+| Ergebnis mit WPM, CPM, Genauigkeit, richtigen und falschen Zeichen | US-03 |
+| Lobby mit Namen erstellen, Einladungslink kopieren, per Link beitreten (max. 8 Personen) | US-04 |
+| Host startet die Runde (ab 2 Personen), 3-2-1-Countdown, alle tippen dieselben Wörter, Rangliste nach WPM, weitere Runden | US-05 |
+
+Der Einzelspieler funktioniert auch ohne Server. Für den Multiplayer müssen Server und Client laufen. Standardeinstellungen: Englisch, die 200 häufigsten Wörter, 30 s. Was noch geprüft werden muss, steht in [docs/implementation.md](docs/implementation.md) unter „Stand“.
+
 ## Setup
 
 ### Voraussetzungen
@@ -50,7 +62,7 @@ cp client/.env.example client/.env
 | Datei | Variable | Standard | Bedeutung |
 |---|---|---|---|
 | `server/.env` | `PORT` | `3000` | Port des Servers |
-| `server/.env` | `CLIENT_ORIGIN` | `http://localhost:5173` | Einzige erlaubte Origin für CORS |
+| `server/.env` | `CLIENT_ORIGIN` | `http://localhost:5173` | Adresse des Frontends. Nur von dort sind `/health` (CORS) und WebSocket-Verbindungen erlaubt |
 | `client/.env` | `VITE_SERVER_URL` | `http://localhost:3000` | Adresse des Servers |
 
 Ohne `.env` gelten die Standardwerte, lokal funktioniert also alles auch ohne Kopieren.
