@@ -373,3 +373,47 @@ Tests: 200 eindeutige Einträge, nur Kleinbuchstaben, feste Folge mit festem Zuf
 - ✅ Der Test prüft, dass alle 200 Wörter verschieden sind. Doppelte Einträge wären beim Abtippen einer AI-Liste ein typischer Fehler.
 
 **Verifikation:** `npm test -w shared` → 11 Tests bestanden; `npm run typecheck` ohne Fehler.
+
+## 17. Iteration 2.3: TypingEngine (iterativ entwickelt)
+
+**Ziel:** Die komplexeste Logik des Einzelspielers: Tastendrücke auswerten, Zeichen einstufen, Zähler führen. Bewusst in mehreren Durchgängen statt mit einem Prompt. Commit `03 typing engine`.
+
+**Prompt (überarbeitet), Durchgang 1:**
+```text
+Schreibe client/src/typing/engine.ts als reinen Zustand ohne React und Timer:
+createTypingState(words), typeChar, backspace, space, toStats -> TypingStats.
+Regeln aus US-02: Backspace nur im aktuellen Wort, Leertaste springt zum
+nächsten Wort. errorKeystrokes zählt falsche Anschläge, auch wenn korrigiert.
+Schreibe zuerst Tests: beide NFR-05-Fälle und Sonderfälle (Überlänge,
+Leertaste im leeren Wort, übersprungene Zeichen, ein unkorrigierter Tippfehler).
+```
+
+**Durchgang 1 – Fehler gefunden und Ursache analysiert:**
+Der Test „ein falscher Buchstabe ohne Korrektur zählt als ein Fehler“ schlug fehl:
+
+```text
+'thx cat'  erwartet: errorKeystrokes 1, incorrectChars 1
+           erhalten: errorKeystrokes 2, incorrectChars 2
+```
+
+Ursache: Der AI-Entwurf hat die Leertaste am ganzen Wort gemessen (`text !== target` → Fehler). Das `x` war aber schon als Fehler gezählt. Die Leertaste kam an der richtigen Stelle und wurde trotzdem noch einmal als Fehler gezählt. Ein einziger Tippfehler hätte die Genauigkeit doppelt gesenkt.
+
+Wir haben das nicht mit einem weiteren Sonderfall überdeckt, sondern die Regel geändert: Die Leertaste wird wie jeder andere Anschlag an ihrer **Position** gemessen. Sie ist richtig, wenn das getippte Wort genau so lang ist wie das Ziel (Funktion `spaceFits`). Die NFR-05-Fälle bleiben gleich, `th␣` (Leertaste statt `e`) bleibt ein Fehler.
+
+**Prompt (überarbeitet), Durchgang 2 – Refactoring:**
+```text
+Die Seite muss jedes Zeichen gleich einstufen wie toStats. Ziehe den
+Zeichenvergleich in eine Funktion markWord(target, text) ->
+[{ char, status: correct | incorrect | extra | pending }] und nutze sie in
+toStats. Begrenze überzählige Zeichen pro Wort und ergänze isComplete.
+```
+
+**Ergebnis:** `engine.ts` mit `markWord`, `isComplete`, `MAX_EXTRA_CHARS = 10`; `engine.test.ts` mit 11 Tests.
+
+**Review:**
+- ✅ Durch `markWord` gibt es nur noch eine Stelle, die über „richtig/falsch“ entscheidet. Anzeige und Rechnung können nicht auseinanderlaufen.
+- ✅ Die Begrenzung auf 10 überzählige Zeichen verhindert, dass ein Wort (z. B. bei gedrückt gehaltener Taste) unbegrenzt wächst und die Anzeige sprengt.
+- ✅ Die Engine kennt weder React noch Zeit. Timer und Tastatur kommen in der nächsten Iteration dazu.
+- ⚠️ Festgelegt und dokumentiert: Übersprungene Zeichen (`th␣`) zählen weder als richtig noch als falsch, nur die Leertaste ist ein Fehler. Das ist eine Entscheidung, keine Vorgabe aus den Anforderungen.
+
+**Verifikation:** `npm test` → alle Tests bestanden (Client: 11); `npm run typecheck`, `npm run lint` ohne Fehler.
