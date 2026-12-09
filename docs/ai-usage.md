@@ -681,3 +681,41 @@ Prüfe die Demo aus mvp.md mit zwei Browser-Tabs.
 | Unbekannte Lobby → „Diese Lobby gibt es nicht (mehr).“ | ✅ |
 
 ⚠️ Getestet in Edge, auf einem Rechner. Chrome, Firefox und zwei Geräte in verschiedenen Netzen (NFR-02) prüfen wir selbst.
+
+## 27. Iteration 3.7: Dokumentation Multiplayer
+
+**Ziel:** Architektur der Umsetzung, Regeln, Sicherheitsmaßnahmen, Abweichungen und Prüfschritte festhalten. Commit `03 docs multiplayer`.
+
+**Prompt (überarbeitet):**
+```text
+Ergänze docs/implementation.md um Schritt 3: Schichten und Datenfluss,
+Regeln aus architecture.md §9 mit dem Test, der sie prüft, Entscheidungen,
+bekannte Einschränkungen, Sicherheit, neue Abhängigkeiten inkl. Override,
+alle Abweichungen von architecture.md §8 und §13. README: manuelle
+Prüfung des Multiplayers als Abnahme-Demo, auch mit zwei Geräten.
+Prüfe die Setup-Anleitung vorher in einem frischen Klon mit npm ci.
+```
+
+**Ergebnis:** Abschnitt „Multiplayer“ in [implementation.md](implementation.md) mit Regeltabelle und Testverweisen, sechs dokumentierte Abweichungen, README-Abschnitt „4. Multiplayer“ mit Anleitung für zwei Geräte.
+
+**Review:**
+- ✅ **Frischer Klon:** `git clone`, `npm ci`, `npm audit` (0), `npm test` (62 Tests), `npm run typecheck`, `npm run build` ohne Fehler. Damit ist sicher, dass Lockfile und Override zusammenpassen. Den Klon haben wir in einem eigenen Ordner gemacht, damit laufende Dev-Server nicht gestört werden.
+- ✅ Die Abweichungen von der API in §8 (`result: … | null`, neue Fehlercodes `NOT_IN_LOBBY` und `INVALID_INPUT`) haben wir erst beim Gegenlesen von architecture.md gegen den Code gefunden. Sie sind jetzt dokumentiert.
+- ✅ Anleitung für zwei Geräte ergänzt: Ohne angepasste `CLIENT_ORIGIN` würde die neue Origin-Prüfung die Verbindung vom zweiten Gerät ablehnen.
+- ⚠️ Die README-Zeile „Server stoppen und neu starten“ beschreibt das Verhalten laut Code (`lobby:rejoin` → `NOT_FOUND`). Die AI hat sie nicht im Browser getestet, weil der Dev-Server in unserem Terminal lief.
+
+## Fazit Schritt 3
+
+Alle Must-Stories (US-01–05) sind umgesetzt. Die Demo aus mvp.md läuft im Browser.
+
+Was gut funktioniert hat:
+- Zuerst die Server-Logik ohne Netzwerk, mit 28 Unit-Tests, erst dann das Gateway. Der Integrationstest mit echten Verbindungen lief danach auf Anhieb.
+- Die Browser-Prüfung mit zwei Tabs hat die ganze Demo abgedeckt, inklusive Neuladen und Host-Weggang.
+
+Was wir korrigieren mussten:
+- **Sicherheit:** `npm audit` hat nach dem Installieren von `socket.io-client` eine Lücke gefunden. Der automatische Vorschlag der Werkzeuge (Downgrade auf 4.2.0) wäre falsch gewesen. Außerdem hat die Origin-Prüfung für WebSockets gefehlt, obwohl die Architektur „CORS nur für das Frontend“ verspricht.
+- **Typsicherheit:** ein doppelter Cast (`as unknown as`), der die Prüfung zwischen Client und Server ausgehebelt hätte.
+- **Test ohne Aussage:** ein generierter Test, der nichts geprüft hat.
+- **Design:** Getrennte Personen werden abgewartet, damit ihr Ergebnis nach einem kurzen Verbindungsabbruch nicht verloren geht.
+
+Offen für die Abnahme: Chrome, Firefox und zwei Geräte in verschiedenen Netzen (NFR-02, NFR-03).

@@ -75,7 +75,7 @@ Beenden mit `Strg+C` im jeweiligen Terminal.
 
 | Befehl | Zweck | Erwartetes Ergebnis |
 |---|---|---|
-| `npm test` | Unit-Tests (Vitest) aller Pakete | alle Tests `passed` |
+| `npm test` | Unit- und Integrationstests (Vitest) aller Pakete. Der Server-Test startet einen echten Server auf einem freien Port (ca. 4 s) | alle Tests `passed` |
 | `npm run typecheck` | TypeScript-Prüfung aller Pakete | keine Fehlermeldung |
 | `npm run lint` | Linter (oxlint) für den Client | keine Fehler |
 | `npm run build` | Produktions-Build des Clients | Dateien in `client/dist` |
@@ -120,7 +120,35 @@ Unter Windows in PowerShell `curl.exe` statt `curl` schreiben, weil `curl` dort 
 
 Laut MVP gilt das für Chrome, Firefox und Edge.
 
-**4. Konfiguration**
+**4. Multiplayer** (Server und Client laufen; US-04–05; entspricht der Abnahme-Demo aus [docs/mvp.md](docs/mvp.md)):
+
+Für zwei Personen auf einem Rechner zwei **getrennte Fenster** verwenden, z. B. ein normales und ein privates Fenster oder zwei Browser. Ein dupliziertes Tab übernimmt die Sitzung des ersten.
+
+| Schritt | Erwartet |
+|---|---|
+| Fenster A: unter „Mit Freunden spielen“ Namen `Anna` eingeben, „Lobby erstellen“ | Adresse wird `/lobby/XXXXXX`, Einladungslink und Mitgliederliste mit „Anna Host du“ |
+| „Link kopieren“, Link in Fenster B öffnen | „Lobby XXXXXX beitreten“ mit Namensfeld |
+| Fenster B: ohne Namen „Beitreten“ | „Der Name muss 1–20 Zeichen lang sein.“ |
+| Fenster B: Namen `Ben` eingeben, „Beitreten“ | Beide Fenster zeigen Anna und Ben. Nur bei Anna gibt es „Runde starten“ |
+| Fenster B neu laden (F5) | Ben ist weiter in der Lobby, ohne erneute Namenseingabe |
+| Anna: „Runde starten“ | Beide sehen 3-2-1, dann dieselben Wörter und 30 s. Tasten während des Countdowns zählen nicht |
+| In beiden Fenstern tippen, 30 s abwarten | „Fertig! Warte auf die anderen …“, dann bei beiden dieselbe Rangliste, sortiert nach WPM |
+| Anna: „Nächste Runde starten“ | Neuer Countdown mit neuen Wörtern |
+| Anna: „Lobby verlassen“, bestätigen | Anna landet auf der Startseite, Ben sieht „Der Host hat die Lobby verlassen.“ |
+| `http://localhost:5173/lobby/ZZZZZZ` öffnen, Namen eingeben | „Diese Lobby gibt es nicht (mehr). Prüfe den Link.“ |
+| Server stoppen, während man in einer Lobby ist, dann neu starten | Hinweis „Verbindung unterbrochen …“. Nach dem Neustart ist die Lobby weg (Speicher), es erscheint die Meldung zur nicht mehr vorhandenen Lobby |
+
+**Mit zwei Geräten im selben Netz** (z. B. Laptop und zweiter PC): Der Client muss im Netz erreichbar sein und der Server diese Adresse als Origin erlauben. `<IP>` ist die IP-Adresse des Rechners, auf dem beide laufen (`ipconfig`):
+
+```bash
+# server/.env
+CLIENT_ORIGIN=http://<IP>:5173
+# client/.env
+VITE_SERVER_URL=http://<IP>:3000
+```
+Dann `npm run dev:server` und `npm run dev:client -- --host` starten und auf beiden Geräten `http://<IP>:5173` öffnen. Die Windows-Firewall muss die Ports 3000 und 5173 erlauben.
+
+**5. Konfiguration**
 
 | Schritt | Erwartet |
 |---|---|
