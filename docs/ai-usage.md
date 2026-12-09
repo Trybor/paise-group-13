@@ -459,3 +459,31 @@ Prüfe die Seite im echten Browser, nicht nur mit Unit-Tests.
   | „Neuer Test“ | neue Wörter, Timer 30 s, Fokus wieder im Feld ✅ |
 
 - ⚠️ Geprüft nur in Edge. Chrome und Firefox prüfen wir selbst (Abnahme-Demo).
+
+## 19. Iteration 2.5: Dokumentation Einzelspieler
+
+**Ziel:** Implementierung, Tipp-Regeln und Prüfschritte so festhalten, dass das Team den Einzelspieler ohne die AI-Sitzung erklären und testen kann. Commit `03 docs einzelspieler`.
+
+**Prompt (überarbeitet):**
+```text
+Ergänze docs/implementation.md um Schritt 2: neue Dateien, Datenfluss,
+Tipp-Regeln als Tabelle, Entscheidungen mit Begründung, Abweichungen von
+architecture.md. Ergänze in der README eine manuelle Prüfung des
+Einzelspielers mit erwartetem Ergebnis und einem Rechenbeispiel, das man
+per Hand nachprüfen kann.
+```
+
+**Ergebnis:** Abschnitt „Einzelspieler“ in [implementation.md](implementation.md) mit Tipp-Regeln und Entscheidungen; Abschnitt „3. Einzelspieler“ in der [README](../README.md).
+
+**Review:**
+- ✅ Zwei kleine Abweichungen von der Architektur sind jetzt dokumentiert: der Ordner `client/src/components/` und der Typ `ResultSummary`.
+- ✅ Das Rechenbeispiel in der README haben wir nachgerechnet: 14 / 15 Anschlägen = 93,3 %.
+
+## Fazit Schritt 2
+
+Die wichtigsten Korrekturen kamen wieder aus Tests und Werkzeugen, nicht aus dem ersten AI-Vorschlag:
+- Ein Unit-Test hat gezeigt, dass ein einziger Tippfehler doppelt gezählt wurde. Wir haben die Ursache behoben (Leertaste nach Position statt nach ganzem Wort), statt den Test anzupassen.
+- Ein `!` hat einen möglichen Index außerhalb der Wortliste versteckt.
+- Der Linter hat einen unnötigen Effekt gefunden, das Review eine Fokus-Falle.
+
+Die TypingEngine ist bewusst in zwei Durchgängen entstanden: erst die Regeln mit Tests, dann das Refactoring (`markWord`) für die Anzeige. Damit ist der erste Must-Teil des MVP (US-01–03) fertig. Als Nächstes folgt der Multiplayer (Schritt 3) auf einem eigenen Branch.
