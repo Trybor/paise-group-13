@@ -487,3 +487,49 @@ Die wichtigsten Korrekturen kamen wieder aus Tests und Werkzeugen, nicht aus dem
 - Der Linter hat einen unnötigen Effekt gefunden, das Review eine Fokus-Falle.
 
 Die TypingEngine ist bewusst in zwei Durchgängen entstanden: erst die Regeln mit Tests, dann das Refactoring (`markWord`) für die Anzeige. Damit ist der erste Must-Teil des MVP (US-01–03) fertig. Als Nächstes folgt der Multiplayer (Schritt 3) auf einem eigenen Branch.
+
+---
+
+# Phase 3 – Schritt 3: Multiplayer
+
+## 20. Schritt 3 planen
+
+**Prompt (original):**
+> mache die nächste iteration mit dem multiplayer
+
+**Prompt (überarbeitet):**
+```text
+Setze Schritt 3 aus docs/implementation.md um: Multiplayer nach
+architecture.md §6–9 (Events, Fehlercodes, Sonderfälle). PR #3 ist noch
+offen, deshalb neuer Branch phase-3-multiplayer von phase-3-einzelspieler,
+PR gegen main. Kleine Commits in dieser Reihenfolge: shared (Events,
+Validierung) -> Server-Logik ohne Netzwerk mit Tests -> Gateway mit
+Integrationstest -> Client. Jede neue Abhängigkeit begründen.
+```
+
+**Ergebnis:** Sieben Iterationen: Events und Validierung, LobbyService, RoundService, Gateway, Refactoring der Tipp-Komponente, Lobby-Seite, Doku. Die Server-Logik kennt Socket.IO nicht, sie meldet Änderungen über ein `Notifier`-Interface. So lässt sie sich ohne Netzwerk testen.
+
+## 21. Iteration 3.1: Events und Eingabeprüfung in `shared`
+
+**Ziel:** Nachrichtentypen aus architecture.md §8 und Prüfregeln, die Client und Server gemeinsam nutzen. Commit `03 shared events & validierung`.
+
+**Prompt (überarbeitet):**
+```text
+Lege shared/src/events.ts an: Fehlercodes, Ack-Typ, alle Events aus
+architecture.md §8 als Socket.IO-Interfaces (ClientToServerEvents,
+ServerToClientEvents). Nur flache Typen, keine Maps, kein Token in
+Nachrichten an alle. Lege shared/src/validation.ts an: normalizeName (1–20
+Zeichen), normalizeLobbyCode, isValidStats (Typen + Plausibilität).
+Neue Konstanten (Gnadenfrist, Puffer, 30 min Inaktivität) nach constants.ts.
+```
+
+**Ergebnis:** `events.ts`, `validation.ts` mit 7 Tests, neue Konstanten.
+
+**Review:**
+- ✅ Die Typen von Socket.IO gelten nur beim Kompilieren. Ein manipulierter Client kann trotzdem alles schicken. Deshalb gibt es `validation.ts` für die Prüfung zur Laufzeit.
+- ⚠️ **Namenslänge:** `name.length` hätte Emojis doppelt gezählt (UTF-16). Wir zählen Code Points (`[...name].length`), ein Test prüft 20 Emojis.
+- ✅ Unsichtbare Zeichen (z. B. Zero-Width-Space) sind im Namen verboten, damit niemand einen leeren oder gleich aussehenden Namen erzeugt.
+- ✅ Im Lobby-Code fehlen 0/O und 1/I, damit man ihn auch abtippen kann. Mit 32 Zeichen bleibt es bei ca. 1 Mrd. Möglichkeiten (architecture.md §10).
+- ⚠️ `isValidStats` verhindert unsinnige Werte (negativ, Kommazahlen, mehr Zeichen als Anschläge, über 30 Anschläge/s). Gegen Schummeln schützt es nicht, das bleibt ein akzeptiertes Risiko (architecture.md §11).
+
+**Verifikation:** `npm test -w shared` → 18 Tests bestanden; `npm run typecheck` ohne Fehler.
