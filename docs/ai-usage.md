@@ -637,3 +637,47 @@ Einzelspieler mit demselben Browser-Test wie in Schritt 2.
 - ⚠️ Beim Test lief bei uns schon ein Vite-Dev-Server auf Port 5173, der zweite Start brach ab. Wir haben geprüft, dass der laufende Server die aktuellen Dateien ausliefert, bevor wir dem Ergebnis vertraut haben.
 
 **Verifikation:** `npm run typecheck`, `npm run lint`, `npm test` ohne Fehler. Browser-Test aus Schritt 2 in Edge headless erneut: Fokus, Timer, Markierung, Ergebnis (12 richtige Zeichen, 12 / 14 = 85,7 %, 24 CPM), „Neuer Test“, alles wie vorher.
+
+## 26. Iteration 3.6: Lobby-Seite im Client
+
+**Ziel:** Lobby erstellen, per Link beitreten, gemeinsam tippen, Rangliste, weitere Runde (US-04, US-05). Commit `03 client lobby`.
+
+**Prompt (überarbeitet):**
+```text
+Baue den Multiplayer im Client:
+- net/socket.ts: eine typisierte Socket.IO-Verbindung, erst bei Bedarf
+  aufbauen; Anfragen mit Timeout, die nie werfen.
+- Token im sessionStorage, nach (Neu-)Verbinden automatisch lobby:rejoin.
+- Routing nur für / und /lobby/:code, ohne Router-Bibliothek.
+- Startseite: Einzelspieler + "Lobby erstellen". Lobby-Seite: Name eingeben,
+  Mitglieder, Link kopieren, Start nur für den Host ab 2 Personen,
+  Countdown + TypingTest, Rangliste, nächste Runde, verlassen.
+- Fehlercodes als verständliche Meldungen.
+Prüfe die Demo aus mvp.md mit zwei Browser-Tabs.
+```
+
+**Ergebnis:** `net/socket.ts`, `net/session.ts`, `router.ts`, `lobby/useLobby.ts`, `lobby/messages.ts`, `pages/HomePage.tsx`, `pages/LobbyPage.tsx`, Komponenten `NameForm`, `PlayerList`, `InviteLink`, `RankingTable`, `format.ts`. Neue Abhängigkeit im Client: `socket.io-client`.
+
+**Review:**
+- ❌ **Doppelter Cast:** Der erste Entwurf von `request()` hatte `socket.timeout(...) as unknown as KeyDuelSocket`. Ein solcher Cast schaltet die Typprüfung ab, und sie würde Fehler zwischen Client und Server nicht mehr melden. Mit dem Typ `ReturnType<KeyDuelSocket['timeout']>` geht es ohne Cast.
+- ✅ **Kein `leave` beim Verlassen der Seite:** Es lag nahe, im Cleanup des Effekts `lobby:leave` zu schicken. Im React-StrictMode wird der Effekt beim Entwickeln aber einmal auf- und wieder abgebaut, dann würde der Host seine eigene Lobby sofort schließen. `leave` gibt es deshalb nur über den Button. Wer einfach weg navigiert, bleibt verbunden, und beim Erstellen einer neuen Lobby verlässt das Gateway die alte.
+- ✅ Kein `react-router`: Für zwei Seiten reichen 30 Zeilen mit `useSyncExternalStore` und `history.pushState`.
+- ✅ Der Name wird im Formular mit derselben Funktion geprüft wie auf dem Server (`normalizeName`). `maxLength` am Eingabefeld haben wir bewusst weggelassen, weil es UTF-16-Einheiten zählt und z. B. Emojis zu früh abschneiden würde.
+- ✅ Der Host muss das Verlassen bestätigen, weil die Lobby dann für alle endet.
+- ⚠️ Wer während einer Runde neu lädt, sieht „Du spielst ab der nächsten Runde mit“ (bekannte Lücke aus Iteration 3.4).
+
+**Verifikation:** `npm run typecheck`, `npm run lint`, `npm run build` ohne Fehler. **Abnahme-Demo im Browser:** Zwei getrennte Tabs (Anna, Ben) in Edge headless, gesteuert über das DevTools-Protokoll, gegen den lokalen Server:
+
+| Prüfung | Ergebnis |
+|---|---|
+| Lobby erstellen → URL `/lobby/F6SFW7`, Einladungslink | ✅ |
+| Ben öffnet Link, leerer Name wird abgelehnt, Beitritt mit Name | ✅ |
+| Anna sieht Ben (Host- und „du“-Markierung), Ben hat keinen Start-Button | ✅ |
+| Ben lädt neu und ist weiter in der Lobby (Token) | ✅ |
+| Countdown 3-2-1 bei beiden, gleiche Wörter, Tasten im Countdown ignoriert | ✅ |
+| Rangliste bei beiden gleich: Anna 4 WPM (10 Zeichen), Ben 2 WPM (5 Zeichen) = Handrechnung | ✅ |
+| Zweite Runde mit neuen Wörtern | ✅ |
+| Host verlässt → Ben sieht „Der Host hat die Lobby verlassen.“ | ✅ |
+| Unbekannte Lobby → „Diese Lobby gibt es nicht (mehr).“ | ✅ |
+
+⚠️ Getestet in Edge, auf einem Rechner. Chrome, Firefox und zwei Geräte in verschiedenen Netzen (NFR-02) prüfen wir selbst.
