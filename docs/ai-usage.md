@@ -533,3 +533,28 @@ Neue Konstanten (Gnadenfrist, Puffer, 30 min Inaktivität) nach constants.ts.
 - ⚠️ `isValidStats` verhindert unsinnige Werte (negativ, Kommazahlen, mehr Zeichen als Anschläge, über 30 Anschläge/s). Gegen Schummeln schützt es nicht, das bleibt ein akzeptiertes Risiko (architecture.md §11).
 
 **Verifikation:** `npm test -w shared` → 18 Tests bestanden; `npm run typecheck` ohne Fehler.
+
+## 22. Iteration 3.2: LobbyService
+
+**Ziel:** Lobbys erstellen, beitreten, verlassen, Gnadenfrist und Löschen nach Inaktivität, ohne Netzwerk testbar. Commit `03 lobby service`.
+
+**Prompt (überarbeitet):**
+```text
+Lege server/src/lobby/ an: ids.ts (Code, ID, Token mit node:crypto),
+store.ts (Map Code -> Lobby), view.ts (lobby:state ohne Token),
+service.ts (create, join, rejoin, leave, disconnect mit 10 s Gnadenfrist,
+sweepInactive nach 30 min). Änderungen über ein Notifier-Interface melden,
+kein Socket.IO im Service. Alle Regeln aus architecture.md §9 als Tests,
+Timer mit vi.useFakeTimers.
+```
+
+**Ergebnis:** `lobby/ids.ts`, `store.ts`, `view.ts`, `service.ts`, `notifier.ts`, Test-Hilfe `test/recorder.ts`, 14 Tests.
+
+**Review:**
+- ✅ Codes und Tokens kommen aus `node:crypto`. Mit `Math.random` ließe sich ein Token erraten und z. B. der Host übernehmen.
+- ✅ `toLobbyState` kopiert die Felder einzeln, statt `...player` zu verwenden. Sonst würde das Token an alle gehen. Ein Test prüft, dass es nicht im JSON steht.
+- ✅ Der Service nimmt `unknown` an und prüft selbst (`normalizeName`, `normalizeLobbyCode`). So muss sich das Gateway nicht darum kümmern, ob es an alles gedacht hat.
+- ⚠️ Getrennte Personen in der Gnadenfrist belegen ihren Platz weiter. Sonst könnte jemand, der kurz neu lädt, wegen `FULL` nicht zurück.
+- ⚠️ Doppelte Namen sind erlaubt. Personen werden über die ID unterschieden, die Anforderungen verlangen nichts anderes.
+
+**Verifikation:** `npm test -w server` → 14 Tests bestanden; `npm run typecheck` ohne Fehler.
