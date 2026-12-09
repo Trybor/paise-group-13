@@ -19,6 +19,16 @@ import type { LobbyStore } from './store.ts';
 
 export type Membership = Ack<{ lobby: Lobby; player: Player }>;
 
+/** Wird bei Änderungen aufgerufen, die eine laufende Runde betreffen (RoundService). */
+export interface LobbyHooks {
+  /** Jemand wurde aus der Lobby entfernt. */
+  playersChanged(lobby: Lobby): void;
+  /** Die Lobby wurde aufgelöst. */
+  closed(code: string): void;
+}
+
+const NO_HOOKS: LobbyHooks = { playersChanged() {}, closed() {} };
+
 export class LobbyService {
   /** Laufende Gnadenfristen je Person. */
   private readonly graceTimers = new Map<string, ReturnType<typeof setTimeout>>();
@@ -26,6 +36,7 @@ export class LobbyService {
   constructor(
     private readonly store: LobbyStore,
     private readonly notifier: Notifier,
+    private readonly hooks: LobbyHooks = NO_HOOKS,
   ) {}
 
   get(code: string): Lobby | undefined {
@@ -134,11 +145,13 @@ export class LobbyService {
     }
     lobby.players.delete(playerId);
     this.changed(lobby);
+    this.hooks.playersChanged(lobby);
   }
 
   private close(lobby: Lobby, reason: CloseReason): void {
     for (const id of lobby.players.keys()) this.clearGrace(id);
     this.store.delete(lobby.code);
+    this.hooks.closed(lobby.code);
     this.notifier.closed(lobby.code, reason);
   }
 

@@ -558,3 +558,30 @@ Timer mit vi.useFakeTimers.
 - ⚠️ Doppelte Namen sind erlaubt. Personen werden über die ID unterschieden, die Anforderungen verlangen nichts anderes.
 
 **Verifikation:** `npm test -w server` → 14 Tests bestanden; `npm run typecheck` ohne Fehler.
+
+## 23. Iteration 3.3: RoundService und Rangliste
+
+**Ziel:** Runde starten, Countdown, Ergebnisse sammeln, Rangliste. Commit `03 round service`.
+
+**Prompt (überarbeitet):**
+```text
+Lege server/src/round/service.ts an: start (nur Host, >= 2 verbundene,
+Phase waiting/results), Countdown 3 s, Frist Start + 30 s + 5 s,
+submit mit Fehlercodes aus architecture.md §8, Rangliste nach WPM, bei
+Gleichstand Genauigkeit, Fehlende ohne Wertung am Ende. Der LobbyService
+soll den RoundService informieren, wenn jemand geht oder die Lobby endet,
+ohne dass die beiden sich gegenseitig importieren. Tests für alle Regeln
+aus §9, Wörter im Test fest vorgeben.
+```
+
+**Ergebnis:** `round/service.ts`, 14 Tests. Der LobbyService bekommt ein kleines Interface `LobbyHooks` (`playersChanged`, `closed`), das der RoundService erfüllt.
+
+**Review:**
+- ✅ Kein gegenseitiger Import: Der LobbyService kennt nur das Interface. Ohne Hooks (z. B. in den Lobby-Tests) gibt es leere Standard-Hooks.
+- ⚠️ **Entscheidung zu Verbindungsabbrüchen:** Die AI hatte zuerst vorgeschlagen, getrennte Personen sofort nicht mehr abzuwarten. Dann ginge das Ergebnis verloren, wenn jemand nach einem kurzen Netzwerkausfall wieder verbunden ist. Wir warten deshalb auf alle, die noch in der Lobby sind, auch während der Gnadenfrist. Spätestens die Frist (+5 s) oder das Entfernen nach 10 s beendet die Runde. Beide Fälle haben einen Test.
+- ⚠️ `round:result` mit `roundNr: '1'` (String) wird als `WRONG_ROUND` abgelehnt. Der Vergleich ist `!==` ohne Umwandlung, der Test prüft das.
+- ✅ Doppelt gesendete Ergebnisse überschreiben das erste nicht.
+- ❌ **Test ohne Aussage:** Ein generierter Test enthielt `expect(others).toHaveLength(2)`. Das prüft nichts, die Zeile stand nur da, damit die Variable benutzt wird. Wir haben den Test so umgebaut, dass er die Antwort auf das zweite Ergebnis prüft.
+- ⚠️ Der Test „Host verlässt während der Runde“ würde auch ohne den `closed`-Hook bestehen, weil `finish` zusätzlich prüft, ob die Lobby noch existiert. Beides bleibt drin: Der Hook räumt die Timer auf, die Prüfung ist eine zweite Absicherung.
+
+**Verifikation:** `npm test -w server` → 28 Tests bestanden; `npm run typecheck` ohne Fehler.
