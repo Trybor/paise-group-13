@@ -585,3 +585,30 @@ aus §9, Wörter im Test fest vorgeben.
 - ⚠️ Der Test „Host verlässt während der Runde“ würde auch ohne den `closed`-Hook bestehen, weil `finish` zusätzlich prüft, ob die Lobby noch existiert. Beides bleibt drin: Der Hook räumt die Timer auf, die Prüfung ist eine zweite Absicherung.
 
 **Verifikation:** `npm test -w server` → 28 Tests bestanden; `npm run typecheck` ohne Fehler.
+
+## 24. Iteration 3.4: Gateway und Integrationstest
+
+**Ziel:** Socket.IO-Events an die Services anbinden und den Demo-Ablauf über echte Verbindungen testen. Commit `03 socket gateway`.
+
+**Prompt (überarbeitet):**
+```text
+Lege server/src/gateway.ts an: alle Events aus architecture.md §8, jede
+Anfrage bekommt genau ein Ack, Fehler im Handler führen nicht zum Absturz.
+Die Person einer Verbindung steht nur in socket.data. Trenne den Aufbau
+des Servers (app.ts) vom Start (index.ts), damit ein Test einen Server
+auf Port 0 starten kann. Integrationstest mit socket.io-client:
+Demo aus mvp.md, Host verlässt, Neu laden mit Token, kaputte Payloads.
+Prüfe npm audit nach der Installation.
+```
+
+**Ergebnis:** `gateway.ts`, `app.ts`, `socketNotifier.ts`, `types.ts`, `index.ts` verkleinert, Integrationstest `gateway.test.ts` (5 Tests). Neue Dev-Abhängigkeit `socket.io-client` (dasselbe Projekt wie `socket.io`, wird im Client ohnehin gebraucht).
+
+**Review: Was wir geändert haben**
+- ❌ **Sicherheitslücke in einer Abhängigkeit:** Nach `npm install socket.io-client` meldete `npm audit` 3 Schwachstellen (high) in `ws` (GHSA-37g9-w4hg-h9qr, Speicher-DoS). Ursache: Auch die neueste Version von `engine.io-client` pinnt `ws` auf `~8.21.0`, behoben ist es erst ab 8.22.3. Der Vorschlag von `npm audit fix --force` war, `socket.io-client` auf 4.2.0 **zurückzustufen**. Das haben wir abgelehnt. Stattdessen erzwingt ein `overrides`-Eintrag in der Root-`package.json` `ws ^8.22.3`. Das ist dieselbe Major-Version, die der Server schon nutzt (8.23.1). Danach: 0 Schwachstellen, alle Tests grün. Den Override entfernen wir, sobald `engine.io-client` selbst aktualisiert.
+- ❌ **Override griff zuerst nicht:** npm hat die alte `ws`-Version aus `package-lock.json` immer wieder hergestellt. Erst nach dem Löschen des veralteten Lock-Eintrags hat npm neu aufgelöst. Lehre wie in Schritt 1: Nach jeder Installation prüfen (`npm ls ws`, `npm audit`), nicht der Ausgabe von `npm install` vertrauen.
+- ❌ **CORS schützt WebSockets nicht:** Die Architektur sagt „CORS erlaubt nur die Domain des Frontends“. Browser wenden CORS aber nicht auf WebSocket-Verbindungen an. Eine fremde Webseite hätte sich also trotzdem verbinden können. Jetzt prüft `allowRequest` den `Origin`-Header selbst, ein Test verbindet sich mit `https://evil.example` und wird abgelehnt.
+- ✅ **Reihenfolge beim Beitritt:** Der Service meldet `lobby:state` an den Room, bevor die neue Verbindung im Room ist. Deshalb schickt das Gateway nach dem Beitritt den Zustand noch einmal direkt an die neue Verbindung. Ohne das hätte die erstellende Person ihre eigene Lobby zunächst nicht gesehen.
+- ✅ Alte Verbindungen (z. B. zweiter Tab) verlieren ihre Zuordnung, und ihr `disconnect` trennt nicht die neue Verbindung.
+- ⚠️ Bekannte Lücke: Wer während einer laufenden Runde neu lädt, bekommt die Wörter nicht noch einmal und steht ohne Wertung in der Rangliste. Für das MVP reicht das.
+
+**Verifikation:** `npm test -w server` → 33 Tests bestanden (davon 5 über echte Verbindungen, ca. 4 s); `npm run typecheck` ohne Fehler; `npm audit` → 0 Schwachstellen.
