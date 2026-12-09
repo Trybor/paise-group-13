@@ -102,12 +102,25 @@ Unter Windows in PowerShell `curl.exe` statt `curl` schreiben, weil `curl` dort 
 
 | Schritt | Erwartet |
 |---|---|
-| `http://localhost:5173` öffnen | Überschrift „KeyDuel“, „Tipptest: 30 s“ (Wert aus `shared`), „Server: ok“ |
-| Server mit `Strg+C` stoppen, Seite neu laden | „Server nicht erreichbar (Einzelspieler geht trotzdem)“, Seite bleibt bedienbar |
+| `http://localhost:5173` öffnen | Überschrift „KeyDuel“, Tipptest mit „30 s“, darunter „Server: ok“ |
+| Server mit `Strg+C` stoppen, Seite neu laden | „Server nicht erreichbar (Einzelspieler geht trotzdem)“, der Tipptest funktioniert weiter |
+
+**3. Einzelspieler** (nur der Client muss laufen; US-01–03):
+
+| Schritt | Erwartet |
+|---|---|
+| Seite öffnen, nichts anklicken, lostippen | Eingabe kommt sofort an (Fokus liegt im Test), Timer zählt ab dem ersten Zeichen von 30 s herunter |
+| Ein falsches Zeichen tippen | Zeichen rot **und** wellig unterstrichen |
+| Backspace | Löscht im aktuellen Wort. Am Wortanfang passiert nichts (zurück ins vorige Wort geht nicht) |
+| Leertaste | Springt zum nächsten Wort, das aktuelle Wort ist blau unterstrichen |
+| 30 s abwarten | Ergebnis mit WPM, CPM, Genauigkeit, richtigen und falschen Zeichen. Weitere Tasten ändern nichts |
+| „Neuer Test“ (oder `Esc` während des Tests) | Neue Wörter, Timer wieder 30 s |
+
+**Werte nachrechnen:** Die ersten drei Wörter tippen, davon im ersten Wort einen falschen Buchstaben tippen und mit Backspace korrigieren, dann 30 s warten. Beispiel mit `help most when`: 14 richtige Zeichen (12 Buchstaben + 2 Leerzeichen), 0 falsche, 15 Anschläge, davon 1 Fehler. Erwartet: CPM = 14 / 0,5 = 28, WPM = 28 / 5 ≈ 6, Genauigkeit = 14 / 15 ≈ 93,3 %. Die Formeln stehen in [docs/requirements.md](docs/requirements.md), automatisch geprüft werden sie mit den Testfällen aus NFR-05 (`npm test`).
 
 Laut MVP gilt das für Chrome, Firefox und Edge.
 
-**3. Konfiguration**
+**4. Konfiguration**
 
 | Schritt | Erwartet |
 |---|---|

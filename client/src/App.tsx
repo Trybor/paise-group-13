@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { ROUND_DURATION_MS } from '@keyduel/shared';
 import { checkServerHealth, type ServerStatus } from './net/health.ts';
+import { SoloPage } from './pages/SoloPage.tsx';
 
 const STATUS_TEXT: Record<ServerStatus, string> = {
   checking: 'Server wird geweckt …',
@@ -11,6 +11,7 @@ const STATUS_TEXT: Record<ServerStatus, string> = {
 export default function App() {
   const [status, setStatus] = useState<ServerStatus>('checking');
 
+  // Weckt den Server schon beim Laden, damit er für den Multiplayer bereit ist (docs/hosting.md).
   useEffect(() => {
     const controller = new AbortController();
     checkServerHealth(controller.signal).then((result) => {
@@ -22,7 +23,7 @@ export default function App() {
   return (
     <main>
       <h1>KeyDuel</h1>
-      <p>Tipptest: {ROUND_DURATION_MS / 1000} s</p>
+      <SoloPage />
       <p className="status">{STATUS_TEXT[status]}</p>
     </main>
   );

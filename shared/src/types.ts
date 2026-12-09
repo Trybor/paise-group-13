@@ -10,6 +10,15 @@ export interface TypingStats {
   errorKeystrokes: number; // falsche Anschläge, auch wenn später korrigiert
 }
 
+/** Aus TypingStats berechnete Werte für die Ergebnisanzeige (US-03). */
+export interface ResultSummary {
+  wpm: number;
+  cpm: number;
+  accuracy: number; // in Prozent, 0–100
+  correctChars: number;
+  incorrectChars: number;
+}
+
 export interface Player {
   id: string;
   name: string;

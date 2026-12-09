@@ -1,0 +1,46 @@
+// Wortliste für die Standardeinstellung "Englisch, leichte Wörter" (requirements.md)
+// und zufällige Wortfolge pro Test (FR-02).
+
+/** Die 200 häufigsten englischen Wörter, nur Kleinbuchstaben a–z. */
+export const ENGLISH_200: readonly string[] = [
+  'the', 'be', 'of', 'and', 'a', 'to', 'in', 'he', 'have', 'it',
+  'that', 'for', 'they', 'with', 'as', 'not', 'on', 'she', 'at', 'by',
+  'this', 'we', 'you', 'do', 'but', 'from', 'or', 'which', 'one', 'would',
+  'all', 'will', 'there', 'say', 'who', 'make', 'when', 'can', 'more', 'if',
+  'no', 'man', 'out', 'other', 'so', 'what', 'time', 'up', 'go', 'about',
+  'than', 'into', 'could', 'state', 'only', 'new', 'year', 'some', 'take', 'come',
+  'these', 'know', 'see', 'use', 'get', 'like', 'then', 'first', 'any', 'work',
+  'now', 'may', 'such', 'give', 'over', 'think', 'most', 'even', 'find', 'day',
+  'also', 'after', 'way', 'many', 'must', 'look', 'before', 'great', 'back', 'through',
+  'long', 'where', 'much', 'should', 'well', 'people', 'down', 'own', 'just', 'because',
+  'good', 'each', 'those', 'feel', 'seem', 'how', 'high', 'too', 'place', 'little',
+  'world', 'very', 'still', 'nation', 'hand', 'old', 'life', 'tell', 'write', 'become',
+  'here', 'show', 'house', 'both', 'between', 'need', 'mean', 'call', 'develop', 'under',
+  'last', 'right', 'move', 'thing', 'general', 'school', 'never', 'same', 'another', 'begin',
+  'while', 'number', 'part', 'turn', 'real', 'leave', 'might', 'want', 'point', 'form',
+  'off', 'child', 'few', 'small', 'since', 'against', 'ask', 'late', 'home', 'interest',
+  'large', 'person', 'end', 'open', 'public', 'follow', 'during', 'present', 'without', 'again',
+  'hold', 'govern', 'around', 'possible', 'head', 'consider', 'word', 'program', 'problem', 'however',
+  'lead', 'system', 'set', 'order', 'eye', 'plan', 'run', 'keep', 'face', 'fact',
+  'group', 'play', 'stand', 'increase', 'early', 'course', 'change', 'help', 'line', 'city',
+];
+
+/**
+ * Erzeugt eine zufällige Folge von `count` Wörtern aus `list`.
+ * `random` ist austauschbar, damit Tests eine feste Folge bekommen.
+ */
+export function randomWords(
+  count: number,
+  list: readonly string[] = ENGLISH_200,
+  random: () => number = Math.random,
+): string[] {
+  if (!Number.isInteger(count) || count < 0) throw new RangeError(`Ungültige Anzahl: ${count}`);
+  if (list.length === 0) throw new RangeError('Leere Wortliste');
+  const last = list.length - 1;
+  return Array.from({ length: count }, () => {
+    // Math.random() liefert [0, 1). Ein eigener Generator könnte 1 liefern,
+    // dann wäre der Index außerhalb der Liste. Deshalb begrenzen.
+    const index = Math.min(Math.floor(random() * list.length), last);
+    return list[index]!; // sicher: 0 <= index <= last, Liste nicht leer
+  });
+}

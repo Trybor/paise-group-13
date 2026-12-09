@@ -1,6 +1,10 @@
 :root {
   font-family: system-ui, sans-serif;
   color-scheme: light dark;
+  --muted: #8a8a8a;
+  --correct: CanvasText;
+  --incorrect: #d93025;
+  --accent: #1a73e8;
 }
 
 body {
@@ -10,6 +14,90 @@ body {
   min-height: 100vh;
 }
 
-.status {
+main {
+  width: min(48rem, 92vw);
+}
+
+.status,
+.hint {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+/* Einzelspieler */
+
+.timer {
+  font-size: 1.5rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+  margin: 0 0 0.5rem;
+}
+
+.words {
+  position: relative; /* Bezug für offsetTop beim Scrollen */
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  font-size: 1.5rem;
+  line-height: 2.25rem;
+  height: calc(3 * 2.25rem); /* drei Zeilen sichtbar */
+  overflow: hidden;
+  cursor: text;
+  user-select: none;
+}
+
+.word {
+  display: inline-block;
+  margin-right: 0.75ch;
+}
+
+.word.current {
+  border-bottom: 2px solid var(--accent);
+}
+
+.char.pending {
+  color: var(--muted);
+}
+
+.char.correct {
+  color: var(--correct);
+}
+
+/* Falsch: Farbe und Unterstreichung, damit es auch ohne Farbe erkennbar ist (US-02). */
+.char.incorrect,
+.char.extra {
+  color: var(--incorrect);
+  text-decoration: underline wavy;
+  text-underline-offset: 0.2em;
+}
+
+.char.extra {
   opacity: 0.7;
+}
+
+/* Eingabefeld unsichtbar, aber fokussierbar (nicht display: none). */
+.capture {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+  pointer-events: none;
+}
+
+/* Ergebnis */
+
+.result dl {
+  display: grid;
+  grid-template-columns: max-content auto;
+  gap: 0.25rem 1.5rem;
+  font-size: 1.25rem;
+}
+
+.result dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.result button {
+  font-size: 1rem;
+  padding: 0.5rem 1rem;
 }

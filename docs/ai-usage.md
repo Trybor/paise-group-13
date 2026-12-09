@@ -301,3 +301,189 @@ Berücksichtige, dass wir unter Windows/PowerShell arbeiten.
 ## Fazit Schritt 1
 
 Fünf kleine Commits statt eines großen Prompts. Die AI hat das Gerüst schnell erzeugt. Die wichtigen Korrekturen kamen aus dem Review: fehlender `strict`-Modus im Vite-Template, doppelte TypeScript-Version und eine Abhängigkeit, die trotz erfolgreicher Meldung nicht installiert war. Ohne die Prüfung nach jeder Iteration wären diese Fehler erst später aufgefallen.
+
+---
+
+# Phase 3 – Schritt 2: Einzelspieler
+
+## 14. Schritt 2 planen und Branch-Strategie
+
+**Ziel:** Den Einzelspieler (US-01–03) in kleinen, prüfbaren Iterationen umsetzen und die Pull Requests so schneiden, dass sie später nacheinander gemerged werden können.
+
+**Prompt (original):**
+> 1. Checke ob der pull request akzeptiert wurde. 2. Checke ob ich mich im richtigen branch befinde. 3. Mache die nächste iteration um das MVP weiterzumachen. 4. Pull requests können erst später akzeptiert werden, kannst du jede iteration so pushen, dass die pull requests einfach nacheinander akzeptiert werden können? *(+ Aufgabenbeschreibung Phase 3)*
+
+**Prompt (überarbeitet):**
+```text
+Prüfe mit gh, ob PR #2 gemerged ist, und ob der aktuelle Branch noch der
+richtige ist. Plane dann Schritt 2 aus docs/implementation.md (Einzelspieler,
+US-01–03) als Folge kleiner Commits mit Prüfschritt. Neuer Branch pro Schritt,
+abgezweigt vom vorherigen Schritt, PR immer gegen main, damit die PRs
+unabhängig vom Review-Zeitpunkt in Reihenfolge gemerged werden können.
+```
+
+**Ergebnis:**
+- PR #2 war bereits gemerged (Merge-Commit), lokal war `main` aber noch alt, und wir standen noch auf dem gemergten Branch `phase-3-implementierung`. Neuer Branch: `phase-3-einzelspieler` vom aktualisierten `main`.
+- Branch-Strategie „gestapelte PRs“: Schritt 3 zweigt später von `phase-3-einzelspieler` ab, zielt aber auch auf `main`. Weil wir mit Merge-Commits mergen, zeigt der spätere PR nach dem Merge des vorherigen nur noch seine eigenen Commits.
+- Plan mit fünf Iterationen: Kennzahlen, Wortliste, TypingEngine, Seite, Doku.
+
+**Review:**
+- ✅ Die AI hat den gemergten Stand mit `gh pr view` geprüft, statt sich auf den lokalen `main` zu verlassen. Der war veraltet.
+- ⚠️ Die AI hatte zwei Varianten angeboten: ein PR pro Commit oder ein PR pro Schritt. Wir haben „ein PR pro Schritt“ gewählt, damit die Reviews überschaubar bleiben.
+
+## 15. Iteration 2.1: Kennzahlen in `shared/metrics`
+
+**Ziel:** WPM, CPM und Genauigkeit als reine Funktionen, mit den Testfällen aus NFR-05. Commit `03 shared metrics`.
+
+**Prompt (überarbeitet):**
+```text
+Lege shared/src/metrics.ts an: reine Funktionen wpm, cpm, accuracy und
+summarize(stats, durationMs) nach den Formeln aus requirements.md.
+Werte ungerundet zurückgeben, gerundet wird in der UI. Keine Division durch 0.
+Tests: beide Fälle aus NFR-05 plus Randfälle.
+```
+
+**Ergebnis:** `metrics.ts`, `metrics.test.ts`, neuer Typ `ResultSummary` in `types.ts` (wird später auch für die Rangliste gebraucht).
+
+**Review:**
+- ✅ Die Testfälle sind wörtlich NFR-05: `the cat sat` ergibt 2,2 WPM, 11 CPM und 100 %. `thx⌫e cat sat` ergibt 11 / 12 = 91,7 %.
+- ✅ Ohne Anschläge liefert `accuracy` 0 statt `NaN`. Eine Dauer ≤ 0 wirft einen Fehler, statt still `Infinity` anzuzeigen.
+- ⚠️ Die Genauigkeit vergleichen wir mit `toBeCloseTo`, weil 11 / 12 keine endliche Dezimalzahl ist.
+
+**Verifikation:** `npm test -w shared` → 6 Tests bestanden; `npm run typecheck` ohne Fehler.
+
+## 16. Iteration 2.2: Wortliste in `shared/wordlist`
+
+**Ziel:** Pro Test eine zufällige Wortfolge aus den 200 häufigsten englischen Wörtern (FR-02). Commit `03 shared wordlist`.
+
+**Prompt (überarbeitet):**
+```text
+Lege shared/src/wordlist.ts an: Liste der 200 häufigsten englischen Wörter
+(nur a–z) und randomWords(count, list, random). Der Zufallsgenerator soll
+austauschbar sein, damit Tests deterministisch sind. Lege die Anzahl Wörter
+pro Test als Konstante in constants.ts ab und begründe den Wert.
+Tests: 200 eindeutige Einträge, nur Kleinbuchstaben, feste Folge mit festem Zufall.
+```
+
+**Ergebnis:** `wordlist.ts`, `wordlist.test.ts`, Konstante `WORDS_PER_TEST = 100` (reicht für 200 WPM in 30 s).
+
+**Review: Was wir am AI-Code geändert haben**
+- ❌ **Index außerhalb der Liste:** Der erste Entwurf war `list[Math.floor(random() * list.length)]!`. Das `!` hat die Warnung von `noUncheckedIndexedAccess` stummgeschaltet. Liefert ein eingesetzter Generator genau `1`, wäre der Index gleich `list.length` und das Ergebnis `undefined`, ohne dass TypeScript oder ein Test das gemerkt hätte. Mit `Math.random()` passiert das nie, mit einem Test-Generator aber schon. Jetzt wird der Index begrenzt, und ein eigener Test prüft den Fall `random = () => 1`.
+- ⚠️ **Herkunft der Liste:** Die Wörter stammen aus dem Trainingswissen der AI und entsprechen gängigen Häufigkeitslisten. Die genaue Rangfolge haben wir nicht nachgeprüft. Für „leichte Wörter“ reicht das, für eine Sprachauswahl (US-07) würden wir eine Quelle angeben.
+- ✅ Der Test prüft, dass alle 200 Wörter verschieden sind. Doppelte Einträge wären beim Abtippen einer AI-Liste ein typischer Fehler.
+
+**Verifikation:** `npm test -w shared` → 11 Tests bestanden; `npm run typecheck` ohne Fehler.
+
+## 17. Iteration 2.3: TypingEngine (iterativ entwickelt)
+
+**Ziel:** Die komplexeste Logik des Einzelspielers: Tastendrücke auswerten, Zeichen einstufen, Zähler führen. Bewusst in mehreren Durchgängen statt mit einem Prompt. Commit `03 typing engine`.
+
+**Prompt (überarbeitet), Durchgang 1:**
+```text
+Schreibe client/src/typing/engine.ts als reinen Zustand ohne React und Timer:
+createTypingState(words), typeChar, backspace, space, toStats -> TypingStats.
+Regeln aus US-02: Backspace nur im aktuellen Wort, Leertaste springt zum
+nächsten Wort. errorKeystrokes zählt falsche Anschläge, auch wenn korrigiert.
+Schreibe zuerst Tests: beide NFR-05-Fälle und Sonderfälle (Überlänge,
+Leertaste im leeren Wort, übersprungene Zeichen, ein unkorrigierter Tippfehler).
+```
+
+**Durchgang 1 – Fehler gefunden und Ursache analysiert:**
+Der Test „ein falscher Buchstabe ohne Korrektur zählt als ein Fehler“ schlug fehl:
+
+```text
+'thx cat'  erwartet: errorKeystrokes 1, incorrectChars 1
+           erhalten: errorKeystrokes 2, incorrectChars 2
+```
+
+Ursache: Der AI-Entwurf hat die Leertaste am ganzen Wort gemessen (`text !== target` → Fehler). Das `x` war aber schon als Fehler gezählt. Die Leertaste kam an der richtigen Stelle und wurde trotzdem noch einmal als Fehler gezählt. Ein einziger Tippfehler hätte die Genauigkeit doppelt gesenkt.
+
+Wir haben das nicht mit einem weiteren Sonderfall überdeckt, sondern die Regel geändert: Die Leertaste wird wie jeder andere Anschlag an ihrer **Position** gemessen. Sie ist richtig, wenn das getippte Wort genau so lang ist wie das Ziel (Funktion `spaceFits`). Die NFR-05-Fälle bleiben gleich, `th␣` (Leertaste statt `e`) bleibt ein Fehler.
+
+**Prompt (überarbeitet), Durchgang 2 – Refactoring:**
+```text
+Die Seite muss jedes Zeichen gleich einstufen wie toStats. Ziehe den
+Zeichenvergleich in eine Funktion markWord(target, text) ->
+[{ char, status: correct | incorrect | extra | pending }] und nutze sie in
+toStats. Begrenze überzählige Zeichen pro Wort und ergänze isComplete.
+```
+
+**Ergebnis:** `engine.ts` mit `markWord`, `isComplete`, `MAX_EXTRA_CHARS = 10`; `engine.test.ts` mit 11 Tests.
+
+**Review:**
+- ✅ Durch `markWord` gibt es nur noch eine Stelle, die über „richtig/falsch“ entscheidet. Anzeige und Rechnung können nicht auseinanderlaufen.
+- ✅ Die Begrenzung auf 10 überzählige Zeichen verhindert, dass ein Wort (z. B. bei gedrückt gehaltener Taste) unbegrenzt wächst und die Anzeige sprengt.
+- ✅ Die Engine kennt weder React noch Zeit. Timer und Tastatur kommen in der nächsten Iteration dazu.
+- ⚠️ Festgelegt und dokumentiert: Übersprungene Zeichen (`th␣`) zählen weder als richtig noch als falsch, nur die Leertaste ist ein Fehler. Das ist eine Entscheidung, keine Vorgabe aus den Anforderungen.
+
+**Verifikation:** `npm test` → alle Tests bestanden (Client: 11); `npm run typecheck`, `npm run lint` ohne Fehler.
+
+## 18. Iteration 2.4: Einzelspieler-Seite
+
+**Ziel:** Die Startseite zeigt sofort einen Tipptest mit Restzeit, Live-Markierung und Ergebnis (US-01–03). Commit `03 solo seite`.
+
+**Prompt (überarbeitet):**
+```text
+Baue die Einzelspieler-Seite auf der Engine auf, ohne neue Abhängigkeit:
+- Hook useTypingTest(durationMs): Timer startet mit dem ersten Tastendruck,
+  Ende über Zeitstempel (performance.now), nicht über gezählte Intervalle.
+  Nach Ablauf Eingaben ignorieren. Ergebnis mit summarize aus shared.
+- WordDisplay: Zeichen nach markWord einfärben, Fehler zusätzlich
+  unterstreichen, aktuelle Zeile sichtbar halten.
+- ResultView: WPM, CPM, Genauigkeit, richtige und falsche Zeichen,
+  gerundet erst hier. Button "Neuer Test".
+- Eingabe über ein unsichtbares, fokussiertes <input>.
+Prüfe die Seite im echten Browser, nicht nur mit Unit-Tests.
+```
+
+**Ergebnis:** `typing/useTypingTest.ts`, `pages/SoloPage.tsx`, `components/WordDisplay.tsx`, `components/ResultView.tsx`, Styles in `index.css`. `App.tsx` zeigt jetzt die Einzelspieler-Seite und weiterhin den Server-Status.
+
+**Review: Was wir geändert haben**
+- ❌ **Fokus-Falle:** Der Entwurf hat den Fokus bei `onBlur` während der Runde sofort zurück ins Eingabefeld gesetzt. Dann kommt man mit der Tastatur nicht mehr aus dem Feld heraus, was für die Barrierefreiheit schlecht ist. Gestrichen: Ein Klick auf den Text holt den Fokus zurück.
+- ❌ **Linter-Warnung `set-state-in-effect`:** Das vorzeitige Ende („alle Wörter getippt“) lief über einen `useEffect`, der bei jeder Änderung `finish()` aufrufen konnte. Das ist ein zusätzlicher Render und schwer nachzuvollziehen. Weil das Ende direkt aus dem Tastendruck folgt, prüft jetzt `handleKey` den neuen Zustand. Gefunden hat das `oxlint`, nicht die AI.
+- ✅ **Zeit über Zeitstempel:** Das Intervall (100 ms) aktualisiert nur die Anzeige. Ob die Zeit abgelaufen ist, entscheidet `performance.now()`. Kommt ein Tastendruck nach Ablauf, aber vor dem nächsten Intervall, wird er trotzdem abgewiesen. So hat jede Person genau 30 s, auch wenn der Browser das Intervall verzögert.
+- ✅ Backspace startet den Timer nicht. Tasten mit Strg/Alt/Meta (z. B. Strg+R) bleiben beim Browser.
+- ✅ Keine neue Abhängigkeit, `npm audit` meldet 0 Schwachstellen.
+
+**Verifikation:**
+- `npm test`, `npm run typecheck`, `npm run lint`, `npm run build` ohne Fehler.
+- **Im Browser geprüft:** Die AI hat Edge headless über das DevTools-Protokoll gesteuert, echte Tastendrücke geschickt und den DOM ausgelesen. Eingabe: erstes Wort mit Tippfehler und Backspace, zweites Wort richtig, drittes Wort mit unkorrigiertem Fehler.
+
+  | Prüfung | Ergebnis |
+  |---|---|
+  | Fokus beim Laden | im Eingabefeld ✅ |
+  | Timer vor dem ersten Zeichen / danach | 30 s / 29 s ✅ |
+  | Falsches Zeichen | markiert und unterstrichen ✅ |
+  | Ergebnis nach 30 s | 14 richtige, 1 falsches Zeichen, 87,5 % (14 von 16 Anschlägen), 28 CPM, 6 WPM: stimmt mit der Handrechnung überein ✅ |
+  | Tippen nach Ablauf | wird ignoriert ✅ |
+  | „Neuer Test“ | neue Wörter, Timer 30 s, Fokus wieder im Feld ✅ |
+
+- ⚠️ Geprüft nur in Edge. Chrome und Firefox prüfen wir selbst (Abnahme-Demo).
+
+## 19. Iteration 2.5: Dokumentation Einzelspieler
+
+**Ziel:** Implementierung, Tipp-Regeln und Prüfschritte so festhalten, dass das Team den Einzelspieler ohne die AI-Sitzung erklären und testen kann. Commit `03 docs einzelspieler`.
+
+**Prompt (überarbeitet):**
+```text
+Ergänze docs/implementation.md um Schritt 2: neue Dateien, Datenfluss,
+Tipp-Regeln als Tabelle, Entscheidungen mit Begründung, Abweichungen von
+architecture.md. Ergänze in der README eine manuelle Prüfung des
+Einzelspielers mit erwartetem Ergebnis und einem Rechenbeispiel, das man
+per Hand nachprüfen kann.
+```
+
+**Ergebnis:** Abschnitt „Einzelspieler“ in [implementation.md](implementation.md) mit Tipp-Regeln und Entscheidungen; Abschnitt „3. Einzelspieler“ in der [README](../README.md).
+
+**Review:**
+- ✅ Zwei kleine Abweichungen von der Architektur sind jetzt dokumentiert: der Ordner `client/src/components/` und der Typ `ResultSummary`.
+- ✅ Das Rechenbeispiel in der README haben wir nachgerechnet: 14 / 15 Anschlägen = 93,3 %.
+
+## Fazit Schritt 2
+
+Die wichtigsten Korrekturen kamen wieder aus Tests und Werkzeugen, nicht aus dem ersten AI-Vorschlag:
+- Ein Unit-Test hat gezeigt, dass ein einziger Tippfehler doppelt gezählt wurde. Wir haben die Ursache behoben (Leertaste nach Position statt nach ganzem Wort), statt den Test anzupassen.
+- Ein `!` hat einen möglichen Index außerhalb der Wortliste versteckt.
+- Der Linter hat einen unnötigen Effekt gefunden, das Review eine Fokus-Falle.
+
+Die TypingEngine ist bewusst in zwei Durchgängen entstanden: erst die Regeln mit Tests, dann das Refactoring (`markWord`) für die Anzeige. Damit ist der erste Must-Teil des MVP (US-01–03) fertig. Als Nächstes folgt der Multiplayer (Schritt 3) auf einem eigenen Branch.
