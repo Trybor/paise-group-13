@@ -99,3 +99,205 @@ Die C4-Diagramme haben wir selbst in draw.io gezeichnet. Die Mermaid-Entwürfe d
 ## Fazit Phase 2
 
 Am meisten hat uns die AI geholfen, wenn wir nachgefragt und widersprochen haben, nicht beim ersten Vorschlag. Faktenangaben wie Preise und Funktionen von Anbietern müssen wir immer prüfen. Die Architektur haben wir entschieden: Monolith, keine Datenbank, Frontend getrennt gehostet bei Render.
+
+---
+
+# Phase 3 – Implementierung
+
+Jede Iteration ist ein eigener Commit. Pro Iteration halten wir fest, was wir der AI tatsächlich geschrieben haben (**original**), wie der Prompt präzise formuliert aussieht (**überarbeitet**, als Vorlage für uns), was die AI geliefert hat und was wir daran geprüft oder geändert haben.
+
+## 7. Schritt 1 planen: Repository und Entwicklungsumgebung
+
+**Ziel:** Einen kleinen, prüfbaren ersten Schritt festlegen, statt die ganze App auf einmal generieren zu lassen.
+
+**Prompt (original):**
+> plane für mich den ersten schritt dieser aufgabe *(+ Aufgabenbeschreibung Phase 3)*
+>
+> *Nachtrag nach dem ersten Planentwurf:* dokumentiere gleichzeitig jede iteration und schreibe dazu einen verbesserten prompt um zu zeigen was unser team pro iteration als prompt gegeben hat
+
+**Prompt (überarbeitet):**
+```text
+Kontext: Phase 1 und 2 liegen in docs/ (mvp.md, architecture.md, ADRs).
+Aufgabe: Plane nur den ersten Schritt von Phase 3: Repository-Struktur und
+Entwicklungsumgebung. Noch keine Features.
+Vorgaben: Struktur und Technologien exakt aus architecture.md §4 und §13.
+Keine Library ohne Begründung. Keine Konfigurationswerte im Code.
+Ergebnis: Liste kleiner Iterationen, je ein Commit, jeweils mit Prüfschritt.
+Zu jeder Iteration ein Eintrag in docs/ai-usage.md mit Original-Prompt,
+überarbeitetem Prompt, Ergebnis und unserem Review.
+```
+
+**Ergebnis:** Ein Plan mit fünf Iterationen: Root-Konfiguration, `shared`, `server` mit `/health`, `client`, Dokumentation. Das Ziel ist ein „Walking Skeleton“: Alle drei Pakete starten und sind miteinander verbunden, aber es gibt noch keine Spiellogik.
+
+**Bewertung:**
+- ✅ Der Plan hält sich an die Architektur (npm Workspaces, kein Express) und verschiebt Routing und `socket.io-client` bewusst auf die Feature-Schritte.
+- ✅ Die AI hat vorab geprüft, welche Node-Version installiert ist (v26), und Abhängigkeiten wie `dotenv` und `concurrently` vermieden, weil Node und npm das selbst können.
+- ❌ Der erste Entwurf sah die Dokumentation erst am Ende vor. Wir wollten sie nach jeder Iteration, damit sie zum Git-Verlauf passt.
+
+## 8. Iteration 1: Root-Konfiguration
+
+**Ziel:** npm Workspaces und gemeinsame Einstellungen anlegen. Commit `03 workspaces & tooling`.
+
+**Prompt (original):**
+> *(Plan freigegeben, Umsetzung von Iteration 1)*
+
+**Prompt (überarbeitet):**
+```text
+Lege im Repo-Root an: package.json mit npm Workspaces shared, server, client
+und Node >= 22; Skripte dev:server, dev:client, test, typecheck, build.
+tsconfig.base.json mit strict und noUncheckedIndexedAccess.
+.gitignore (node_modules, dist, .env, aber nicht .env.example),
+.editorconfig und .gitattributes für LF-Zeilenenden, .nvmrc.
+Prüfe, ob .gitattributes bestehende Dateien umschreibt.
+```
+
+**Ergebnis:** `package.json`, `tsconfig.base.json`, `.gitignore`, `.editorconfig`, `.gitattributes`, `.nvmrc`.
+
+**Review:**
+- ⚠️ Unter Windows ist bei uns `core.autocrlf=true` gesetzt. Damit niemand gemischte Zeilenenden committet, legt `.gitattributes` LF fest. Wir haben mit `git add --renormalize .` geprüft, dass dadurch keine bestehenden Dateien geändert werden.
+- ✅ `.gitignore` schließt alle `.env`-Dateien aus, lässt aber `.env.example` zu. So landen keine Zugangsdaten im Repo.
+
+**Verifikation:** `git status` zeigt nur die sechs neuen Dateien.
+
+## 9. Iteration 2: Paket `shared`
+
+**Ziel:** Das gemeinsame Paket mit Datenmodell und festen MVP-Werten anlegen und Vitest einrichten. Commit `03 shared paket`.
+
+**Prompt (original):**
+> *(Fortsetzung des freigegebenen Plans, Iteration 2)*
+
+**Prompt (überarbeitet):**
+```text
+Lege das Workspace-Paket shared als @keyduel/shared an, ohne Build-Schritt
+(exports zeigt direkt auf src/index.ts). Übernimm die Typen aus
+architecture.md §7 unverändert nach src/types.ts. Lege die festen
+MVP-Werte (30 s, 3 s Countdown, max. 8 Personen) in src/constants.ts ab.
+Keine leeren Platzhalter für metrics, wordlist, events.
+Installiere typescript und vitest einmal im Root und schreibe einen
+Smoke-Test. Prüfe mit npm test und npm run typecheck.
+```
+
+**Ergebnis:** `shared/package.json`, `tsconfig.json`, `src/types.ts`, `src/constants.ts`, `src/index.ts`, `src/constants.test.ts`. TypeScript und Vitest liegen als devDependencies im Root und gelten für alle Pakete.
+
+**Review:**
+- ✅ Die Typen sind 1:1 aus der Architektur übernommen, mit den Kommentaren zu Token und Gnadenfrist.
+- ⚠️ `Lobby.players` und `Round.results` sind `Map`s. Socket.IO kann `Map`s nicht als JSON verschicken. Diese Typen sind deshalb nur für den Server-Speicher gedacht. Für die Nachrichten brauchen wir in `events.ts` eigene, flache Typen (z. B. `players: [{ id, name, connected }]` wie in §8). Das berücksichtigen wir beim Multiplayer-Schritt.
+- ✅ Imports enden auf `.ts` (`allowImportingTsExtensions`). So funktionieren sie gleich in Vite, Vitest und tsx, ohne Build.
+- ✅ `npm install` meldet 0 Schwachstellen.
+
+**Verifikation:** `npm test` → 1 Test bestanden; `npm run typecheck` ohne Fehler.
+
+## 10. Iteration 3: Server-Grundgerüst mit `/health`
+
+**Ziel:** Ein Node-Server, der `/health` beantwortet und Socket.IO-Verbindungen annimmt, konfiguriert nur über Umgebungsvariablen. Commit `03 server skeleton mit /health`.
+
+**Prompt (original):**
+> *(Fortsetzung des freigegebenen Plans, Iteration 3)*
+
+**Prompt (überarbeitet):**
+```text
+Lege das Workspace-Paket server an: Node http-Server ohne Express,
+GET /health -> 200 {"status":"ok"}, alles andere 404. Socket.IO am selben
+Server, CORS nur für CLIENT_ORIGIN, maxHttpBufferSize begrenzen.
+PORT und CLIENT_ORIGIN aus process.env lesen, ungültigen PORT ablehnen,
+.env über Node --env-file laden statt dotenv. Keine Namen loggen (NFR-04).
+Importiere eine Konstante aus @keyduel/shared, um das Workspace-Wiring
+zu beweisen. Prüfe mit curl.
+```
+
+**Ergebnis:** `server/package.json`, `tsconfig.json`, `.env.example`, `src/config.ts`, `src/index.ts`. Abhängigkeiten: `socket.io` (Laufzeit), `tsx` und `@types/node` (Entwicklung).
+
+**Review:**
+- ✅ Kein Express und kein dotenv. Node bringt mit `--env-file-if-exists` das Laden der `.env` selbst mit.
+- ✅ `config.ts` prüft den Port. Mit `PORT=abc` bricht der Server sofort mit einer klaren Meldung ab, statt still auf einem Zufallsport zu starten.
+- ✅ `/health` setzt einen CORS-Header nur für die Frontend-Origin, damit der Client den Server beim Laden aufwecken kann (hosting.md).
+- ⚠️ **Fehler beim Installieren:** Nach dem ersten `npm install socket.io -w server` stand `socket.io` nicht in `server/package.json` und lag auch nicht in `node_modules`. Aufgefallen ist das, weil wir nach der Installation die `package.json` kontrolliert haben. Der zweite Aufruf mit `--workspace=server` hat funktioniert. Lehre: Nach jeder Installation prüfen, ob die Abhängigkeit wirklich eingetragen ist.
+- ⚠️ Der Server läuft auch in Produktion über `tsx`, ohne Build-Schritt. Das ist für das MVP einfach genug. Falls Render-Startzeiten zum Problem werden, ergänzen wir einen `tsc`-Build.
+
+**Verifikation:** `npm run typecheck` ohne Fehler; `curl /health` → `200 {"status":"ok"}`; `curl /foo` → `404`; Socket.IO-Handshake (`/socket.io/?EIO=4&transport=polling`) → `200`.
+
+## 11. Iteration 4: Client-Grundgerüst
+
+**Ziel:** React-App mit Vite, die eine Konstante aus `shared` anzeigt und den Server beim Laden über `/health` weckt. Commit `03 client skeleton`.
+
+**Prompt (original):**
+> *(Fortsetzung des freigegebenen Plans, Iteration 4)*
+
+**Prompt (überarbeitet):**
+```text
+Erzeuge client mit dem offiziellen Vite-Template react-ts und räume es auf:
+Demo-Inhalte, Logos und Template-CSS entfernen. Prüfe die generierten
+Einstellungen und Abhängigkeiten, statt sie blind zu übernehmen.
+Binde @keyduel/shared ein und zeige ROUND_DURATION_MS an. Rufe beim Laden
+GET {VITE_SERVER_URL}/health auf und zeige den Status. Die Seite muss auch
+ohne Server funktionieren. Server-URL nur aus client/.env.
+Noch kein Routing und kein socket.io-client.
+Prüfe: typecheck, lint, build und die Seite mit und ohne laufenden Server.
+```
+
+**Ergebnis:** `client/` mit `App.tsx`, `net/config.ts`, `net/health.ts`, `vite-env.d.ts`, `.env.example`.
+
+**Review: Was wir am Vite-Template geändert haben**
+- ❌ **Kein `strict`-Modus:** Das Template schaltet `strict` in `tsconfig.app.json` nicht ein. Damit hätte der Client schwächere Typprüfungen als `shared` und `server`. Wir haben `strict` und `noUncheckedIndexedAccess` ergänzt.
+- ❌ **Doppelte TypeScript-Version:** Das Template trägt `typescript ~7.0.2` noch einmal im Client ein. Wir haben es entfernt, damit alle Pakete die eine Version aus dem Root nutzen.
+- ❌ Demo-Dateien (Logos, Bild, `App.css`, Counter-Code), die eigene `.gitignore` und `README.md` gelöscht. Die Root-`.gitignore` deckt alles ab.
+- ✅ Den Linter `oxlint` haben wir behalten. Er ist eine einzige, schnelle Abhängigkeit und prüft die Hook-Regeln von React, die der TypeScript-Compiler nicht findet.
+- ✅ `checkServerHealth` wirft nie. Ist der Server nicht erreichbar, zeigt die Seite einen Hinweis und bleibt benutzbar. Das ist die Idee aus Phase 2, das Frontend getrennt zu hosten.
+- ✅ Der `fetch` wird beim Verlassen der Komponente abgebrochen (`AbortController`). So gibt es kein `setState` auf einer nicht mehr angezeigten Komponente.
+- Sprache der Seite auf `de` gesetzt und Titel auf „KeyDuel“.
+
+**Verifikation:** `npm run typecheck`, `npm run lint -w client` und `npm run build` ohne Fehler. Seite headless in Edge gerendert: Mit Server zeigt sie „Tipptest: 30 s“ und „Server: ok“, ohne Server „Server nicht erreichbar (Einzelspieler geht trotzdem)“. `/health` liefert `Access-Control-Allow-Origin: http://localhost:5173`.
+
+## 12. Iteration 5: Setup-Anleitung und Implementierungsdokument
+
+**Ziel:** Die App lässt sich allein mit der README installieren, konfigurieren und starten. Commit `03 README setup & implementation`.
+
+**Prompt (original):**
+> *(Fortsetzung des freigegebenen Plans, Iteration 5)*
+
+**Prompt (überarbeitet):**
+```text
+Ergänze in README.md einen Abschnitt Setup: Voraussetzungen, npm ci,
+.env-Vorlagen kopieren (mit Tabelle aller Variablen), Start in zwei
+Terminals, Prüfbefehle, Projektstruktur. Lege docs/implementation.md an:
+Struktur, technische Entscheidungen mit Begründung, Sicherheit,
+Abhängigkeiten, Abweichungen von der Architektur. Prüfe vorher mit einer
+frischen Installation (node_modules löschen, npm ci), dass die Anleitung stimmt.
+```
+
+**Ergebnis:** Abschnitt „Setup“ in der [README](../README.md), neues Dokument [implementation.md](implementation.md), Root-Skript `npm run lint`.
+
+**Review:**
+- ✅ Die Anleitung haben wir nicht nur geschrieben, sondern durchgespielt: `node_modules` gelöscht, `npm ci`, Tests und Typprüfung. Alles lief ohne Fehler, `npm audit` meldet 0 Schwachstellen.
+- ✅ `npm ci` statt `npm install` in der Anleitung, damit alle im Team dieselben Versionen aus dem Lockfile bekommen.
+- ✅ Die `.env`-Dateien sind optional, weil die Standardwerte lokal passen. Die README sagt das ausdrücklich, damit niemand am Kopieren hängen bleibt.
+
+**Verifikation:** Frische Installation mit `npm ci`, danach `npm test`, `npm run typecheck`, `npm run lint` erfolgreich.
+
+## 13. Iteration 6: Test-Anleitung in der README
+
+**Ziel:** Alle im Team können Schritt 1 selbst starten und prüfen, auch ohne die AI-Sitzung. Commit `03 README test-anleitung`.
+
+**Prompt (original):**
+> zeige mir zuerst wie ich alles testen kann
+>
+> sag mir noch was in dieser iteration getestet wurde und dann schreibe zum readme die schritte um das ganze zu starten und zu testen
+
+**Prompt (überarbeitet):**
+```text
+Fasse zusammen, welche Prüfungen in Schritt 1 gelaufen sind.
+Ergänze in README.md die Start- und Testschritte: automatische Prüfungen
+mit erwartetem Ergebnis, manuelle Prüfung von Server (curl), Client
+(mit und ohne Server) und Konfiguration (.env, ungültiger Port).
+Berücksichtige, dass wir unter Windows/PowerShell arbeiten.
+```
+
+**Ergebnis:** In der README beschreiben jetzt eigene Abschnitte das Starten sowie die automatische und die manuelle Prüfung, jeweils mit erwartetem Ergebnis.
+
+**Review:**
+- ✅ Hinweis auf `curl.exe` ergänzt: In PowerShell ist `curl` ein Alias für `Invoke-WebRequest`, die Beispiele würden sonst nicht funktionieren.
+- ⚠️ Die Browser-Prüfung hat die AI nur in Edge gemacht, und zwar headless. Chrome und Firefox prüfen wir selbst.
+
+## Fazit Schritt 1
+
+Fünf kleine Commits statt eines großen Prompts. Die AI hat das Gerüst schnell erzeugt. Die wichtigen Korrekturen kamen aus dem Review: fehlender `strict`-Modus im Vite-Template, doppelte TypeScript-Version und eine Abhängigkeit, die trotz erfolgreicher Meldung nicht installiert war. Ohne die Prüfung nach jeder Iteration wären diese Fehler erst später aufgefallen.
