@@ -206,16 +206,18 @@ Jede Anfrage vom Client bekommt eine Antwort (Ack) im Format
 | `lobby:join` | `{ code, name }` | `{ playerId, token }` | `NOT_FOUND`, `FULL`, `INVALID_NAME` |
 | `lobby:rejoin` | `{ code, token }` | `{ playerId }` | `NOT_FOUND`, `INVALID_TOKEN` |
 | `lobby:leave` | `{}` | `{}` | – |
-| `round:start` | `{}` | `{}` | `NOT_HOST`, `NOT_ENOUGH_PLAYERS`, `WRONG_PHASE` |
-| `round:result` | `{ roundNr, stats: TypingStats }` | `{}` | `WRONG_ROUND`, `NOT_PARTICIPANT`, `TOO_LATE` |
+| `round:start` | `{}` | `{}` | `NOT_IN_LOBBY`, `NOT_HOST`, `NOT_ENOUGH_PLAYERS`, `WRONG_PHASE` |
+| `round:result` | `{ roundNr, stats: TypingStats }` | `{}` | `NOT_IN_LOBBY`, `WRONG_ROUND`, `NOT_PARTICIPANT`, `WRONG_PHASE`, `TOO_LATE`, `INVALID_INPUT` |
+
+Jede Anfrage kann zusätzlich `INVALID_INPUT` liefern, wenn der Server sie nicht verarbeiten kann.
 
 **Server → alle in der Lobby**
 
 | Event | Payload | Wann |
 |---|---|---|
 | `lobby:state` | `{ code, phase, hostId, players: [{ id, name, connected }] }` | bei jeder Änderung der Lobby |
-| `round:countdown` | `{ roundNr, words, countdownMs: 3000, durationMs: 30000 }` | Host startet die Runde |
-| `round:results` | `{ roundNr, ranking: [{ playerId, name, wpm, cpm, accuracy, correctChars, incorrectChars }] }` | alle Ergebnisse da oder Frist abgelaufen |
+| `round:countdown` | `{ roundNr, words, countdownMs: 3000, durationMs: 30000 }` | Host startet die Runde. Nach `lobby:rejoin` nur an die Person, mit der Restzeit (`countdownMs` ≤ 0, wenn die Runde schon läuft) |
+| `round:results` | `{ roundNr, ranking: [{ playerId, name, result: { wpm, cpm, accuracy, correctChars, incorrectChars } \| null }] }` | alle Ergebnisse da oder Frist abgelaufen |
 | `lobby:closed` | `{ reason: 'HOST_LEFT' \| 'INACTIVE' }` | Lobby wird aufgelöst |
 
 ### Ablauf einer Runde
@@ -279,6 +281,7 @@ sequenceDiagram
 | **Schummeln:** Clients melden ihre Zähler selbst. | Zielgruppe sind Freundesgruppen. Ganz verhindern lässt sich Schummeln im Browser ohnehin nicht. Eine einfache Plausibilitätsprüfung (z. B. WPM-Obergrenze) ließe sich später mit wenig Aufwand ergänzen. |
 | Neustart des Servers löscht alle Lobbys | Lobbys sind kurzlebig. Man erstellt einfach eine neue. |
 | Kaltstart des Gratis-Servers (ca. 1 min) | Betrifft nur den Multiplayer. Plan B steht in [hosting.md](hosting.md). |
+| Keine Begrenzung von Verbindungen und Anfragen (Lobby-Codes durchprobieren, Lobby mit eigenen Verbindungen füllen); aus dem AI-Review, [review.md](review.md) R-04/R-05 | Codes leben höchstens 30 min, sichtbar wären nur Anzeigenamen. Ein Rate-Limit pro IP wäre der nächste Schritt, falls das Spiel öffentlich beworben wird. |
 
 ## 12. Erweiterbarkeit (Should-Stories)
 

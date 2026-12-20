@@ -719,3 +719,66 @@ Was wir korrigieren mussten:
 - **Design:** Getrennte Personen werden abgewartet, damit ihr Ergebnis nach einem kurzen Verbindungsabbruch nicht verloren geht.
 
 Offen für die Abnahme: Chrome, Firefox und zwei Geräte in verschiedenen Netzen (NFR-02, NFR-03).
+
+---
+
+# Phase 4 – Qualitätssicherung und Testing
+
+Ergebnisse im Detail: [testing.md](testing.md) (Strategie, Metriken, AI-Tests) und [review.md](review.md) (Review, Fehler). Hier stehen nur Prompts und Reflexion.
+
+## 28. Testfälle aus den Anforderungen generieren lassen
+
+**Ziel:** Fehlende Tests für die beiden ungetesteten Client-Hooks (`useTypingTest`, `useLobby`), ohne dass die AI die Annahmen des Codes übernimmt.
+
+**Prompt (original):**
+> ja passt mache das … vermeide wiederholungen, mache es kiss aber trotzdem so dass es die anforderungen der aufgabe erfüllt *(+ Aufgabenbeschreibung Phase 4)*
+
+**Prompt (überarbeitet, an eine eigene AI-Session):**
+```text
+Erzeuge Vitest-Tests für client/src/typing/useTypingTest.ts und
+client/src/lobby/useLobby.ts. Leite die Erwartungen aus docs/requirements.md
+(US-01–05, NFR-05), architecture.md §8–§9 und implementation.md ab, NICHT aus dem
+Code. Jeder Testname beginnt mit der Anforderungs-ID. Positive, negative und
+Grenzfälle. Socket per vi.mock ersetzen, Fake-Timer inkl. performance.
+Schreibe die Dateien in ein Scratch-Verzeichnis, führe sie nicht aus und passe
+sie nicht an die Implementierung an. Melde unklare Anforderungen.
+```
+
+**Ergebnis:** 63 Tests, 2 davon rot, und 7 gemeldete Unklarheiten in den Anforderungen.
+
+**Review:**
+- ❌ Die zwei roten Tests waren Fehler der AI (T-1: 33 s in einem `act()` vorgespult). Wir haben das mit einer Probe bestätigt, bevor wir den Test geändert haben. Den Code haben wir nicht angepasst.
+- ⚠️ Unrealistische Testdaten (T-2), Tests mit irreführendem Namen (T-3) und 6 doppelte Tests (T-4). Viele Tests bedeuten nicht automatisch mehr Qualität.
+- ✅ Einige Fälle hatten wir selbst nicht bedacht, z. B. eine Eingabe genau am Zeitende oder einen veralteten Callback. Auch die gemeldete Unklarheit „Leertaste nach dem letzten Wort?“ war berechtigt.
+
+## 29. Systematischer AI-Code-Review
+
+**Prompt (an eine eigene AI-Session, nur Lesezugriff):**
+```text
+Systematischer Code-Review von shared/, server/, client/ (ohne Tests) gegen
+docs/requirements.md und architecture.md §8–§11. Für JEDE Datei alle Kategorien:
+A Bugs/Logik, B Fehlerbehandlung/Eingabeprüfung, C Security, D Wartbarkeit,
+E Komplexität/Duplikation. Tabelle: Nr | Kategorie | Datei:Zeile | Befund |
+Schwere | konkretes Auslöseszenario. Keine allgemeinen Ratschläge.
+```
+
+**Ergebnis:** 14 Befunde (R-01–R-14).
+
+**Review:**
+- ✅ Zwei echte Fehler im Zusammenspiel von Client und Server, die kein Test gefunden hatte (R-01, R-02). R-02 haben wir im Quellcode von socket.io-client nachgeprüft.
+- ❌ R-08 beschreibt ein „Ping-Pong“ zwischen zwei Tabs, das es nicht geben kann. R-10 ist bei ~1 Mrd. Codes irrelevant.
+- ⚠️ Bei Security stuft die AI die Schwere ohne unseren Kontext ein (R-04, R-05). Unseren eigenen Fund R-06 bewertet sie dagegen zu niedrig.
+
+## 30. Fehler beheben und Qualität messen
+
+**Vorgehen:** Für jeden bestätigten Fehler zuerst einen Test, der fehlschlägt, dann die Korrektur am Code, dann die Ursachenanalyse (B-01–B-04). Zusätzlich zur Coverage ein kleiner Mutationstest, der prüft, ob die Tests Fehler auch *erkennen* und nicht nur Code ausführen.
+
+**Review:**
+- ✅ Alle vier Regressionstests waren vor der Korrektur rot. Bei B-01 zeigt eine Gegenprobe, dass die strengere Server-Prüfung echte Eingaben nicht ablehnt.
+- ⚠️ Beim Ausführen lief lokal Node 20 statt Node 22. Vitest stürzte dadurch beim Ausgeben von Fehlern ab. Reproduzierbarkeit heißt auch: Laufzeitversion einhalten.
+
+## Fazit Phase 4
+
+- AI eignet sich gut, um Testfälle und Review-Hinweise in die Breite zu sammeln. Am wertvollsten waren die Befunde, die mehrere Komponenten betreffen (R-01, R-02), weil wir dort selbst nicht gesucht hatten.
+- Jedes AI-Ergebnis mussten wir prüfen: 2 falsche Tests, 3 schwache Testarten, 2 falsche oder irrelevante Review-Befunde und Schweregrade ohne unseren Kontext.
+- Die Coverage stieg von 50 % auf 78 % der Zeilen. Aussagekräftiger ist aber, dass jeder der 17 eingebauten Fehler von einem Test gefunden wird und jede Anforderung einem Test zugeordnet ist.
