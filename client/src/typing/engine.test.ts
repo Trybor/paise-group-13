@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { summarize } from '@keyduel/shared';
+import { isValidStats, summarize } from '@keyduel/shared';
 import {
   MAX_EXTRA_CHARS,
   backspace,
@@ -100,4 +100,14 @@ describe('markWord', () => {
       { char: 't', status: 'extra' },
     ]);
   });
+});
+
+// Gegenprobe zu B-01: Die strengere Server-Prüfung darf echte Eingaben nicht ablehnen.
+describe('toStats und Server-Prüfung', () => {
+  it.each(['the cat sat', 'thx⌫e cat sat', 'txx cxt', 'thexxxx cat', 'th c s', 'x⌫⌫⌫t'])(
+    '"%s" ergibt Zähler, die isValidStats annimmt',
+    (input) => {
+      expect(isValidStats(toStats(play(TARGET, input)), 30_000)).toBe(true);
+    },
+  );
 });

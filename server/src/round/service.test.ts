@@ -142,6 +142,15 @@ describe('round:result und Rangliste', () => {
     expect(rounds.submit(lobby.code, host.id, 1, stats(500))).toEqual({ ok: true });
     expect(lobby.round?.results.get(host.id)?.correctChars).toBe(10);
   });
+
+  // Bug B-03 (docs/review.md): Zusatzfelder des Clients wurden mitgespeichert (NFR-04).
+  it('NFR-04: speichert nur die vier Zähler, keine Zusatzfelder des Clients', () => {
+    const { lobby, host } = setup();
+    rounds.start(lobby.code, host.id);
+    toRunning();
+    rounds.submit(lobby.code, host.id, 1, { ...stats(10), extra: 'x'.repeat(5_000) });
+    expect(lobby.round?.results.get(host.id)).toEqual(stats(10));
+  });
 });
 
 describe('Sonderfälle (§9)', () => {

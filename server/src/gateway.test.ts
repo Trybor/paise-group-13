@@ -131,6 +131,31 @@ describe('Gateway', () => {
     });
   });
 
+  // Bug B-02 (docs/review.md): Nach dem Neuladen fehlte im Client die laufende Runde.
+  it('US-05: Neu laden während der Runde: Teilnehmende bekommen die Runde erneut und können werten', async () => {
+    const anna = await client();
+    const ben = await client();
+    const created = await anna.emitWithAck('lobby:create', { name: 'Anna' });
+    if (!created.ok) throw new Error(created.error);
+    const joined = await ben.emitWithAck('lobby:join', { code: created.code, name: 'Ben' });
+    if (!joined.ok) throw new Error(joined.error);
+    const first = next(ben, 'round:countdown') as Promise<RoundCountdownEvent>;
+    await anna.emitWithAck('round:start', {});
+    const { words } = await first;
+
+    ben.disconnect(); // Ben lädt die Seite neu
+    const benAgain = await client();
+    const again = next(benAgain, 'round:countdown') as Promise<RoundCountdownEvent>;
+    expect(await benAgain.emitWithAck('lobby:rejoin', { code: created.code, token: joined.token })).toEqual({
+      ok: true,
+      playerId: joined.playerId,
+    });
+    const resent = await again;
+    expect(resent.roundNr).toBe(1);
+    expect(resent.words).toEqual(words);
+    expect(resent.countdownMs).toBeLessThanOrEqual(3_000); // Restzeit bis zum Start, nicht wieder volle 3 s
+  });
+
   it('ungültige Payloads führen zu Fehlercodes statt Absturz', async () => {
     const socket = await client();
     expect(await socket.emitWithAck('lobby:create', null as never)).toEqual({ ok: false, error: 'INVALID_NAME' });

@@ -1,7 +1,7 @@
 // Zustand einer Lobby aus Sicht dieses Browsers: Beitritt, Mitglieder,
 // aktuelle Runde und Rangliste. Spricht nur über net/socket.ts mit dem Server.
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type {
   CloseReason,
   LobbyStateEvent,
@@ -31,6 +31,8 @@ export function useLobby(code: string) {
   const [lobby, setLobby] = useState<LobbyStateEvent | null>(null);
   const [round, setRound] = useState<ActiveRound | null>(null);
   const [results, setResults] = useState<RoundResultsEvent | null>(null);
+  /** Ergebnis, das wegen eines Verbindungsabbruchs nicht ankam (B-04). Wird nach dem Rejoin erneut geschickt. */
+  const pendingResult = useRef<{ roundNr: number; stats: TypingStats } | null>(null);
 
   useEffect(() => {
     const socket = getSocket();
@@ -49,6 +51,9 @@ export function useLobby(code: string) {
       if (res.ok) {
         setPlayerId(res.playerId);
         setStatus({ kind: 'joined' });
+        const pending = pendingResult.current;
+        pendingResult.current = null;
+        if (pending) void api.sendResult(pending.roundNr, pending.stats);
       } else if (res.error === 'TIMEOUT') {
         setStatus({ kind: 'failed', error: res.error });
       } else {
@@ -113,7 +118,14 @@ export function useLobby(code: string) {
 
   const sendResult = useCallback(async (roundNr: number, stats: TypingStats): Promise<ClientError | null> => {
     const res = await api.sendResult(roundNr, stats);
-    return res.ok ? null : res.error;
+    if (res.ok) return null;
+    // Gepufferte Nachrichten gehen beim Neuverbinden vor dem Rejoin raus (socket.io-client).
+    // Dann kennt der Server die Verbindung noch nicht: nach dem Rejoin erneut schicken.
+    if (res.error === 'NOT_IN_LOBBY' || res.error === 'TIMEOUT') {
+      pendingResult.current = { roundNr, stats };
+      return null;
+    }
+    return res.error;
   }, []);
 
   const leave = useCallback(async () => {

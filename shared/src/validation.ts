@@ -47,10 +47,11 @@ export function isValidStats(value: unknown, durationMs: number): value is Typin
   const maxKeystrokes = Math.ceil((durationMs / 1000) * MAX_KEYSTROKES_PER_SECOND);
   if (!isCount(stats.keystrokes, maxKeystrokes)) return false;
   const keystrokes = stats.keystrokes;
-  // Jedes Zeichen im Endtext und jeder Fehler braucht mindestens einen Anschlag.
+  if (!isCount(stats.errorKeystrokes, keystrokes)) return false;
+  // Jedes richtige Zeichen im Endtext stammt aus einem richtigen Anschlag,
+  // jedes falsche aus einem falschen (Regeln der TypingEngine).
   return (
-    isCount(stats.correctChars, keystrokes) &&
-    isCount(stats.incorrectChars, keystrokes) &&
-    isCount(stats.errorKeystrokes, keystrokes)
+    isCount(stats.correctChars, keystrokes - stats.errorKeystrokes) &&
+    isCount(stats.incorrectChars, stats.errorKeystrokes)
   );
 }
