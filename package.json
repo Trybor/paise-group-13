@@ -16,9 +16,12 @@
     "test": "npm run test --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "lint": "npm run lint -w client",
-    "build": "npm run build -w client"
+    "build": "npm run build -w client",
+    "coverage": "vitest run --coverage",
+    "mutation": "node scripts/mutation.mjs"
   },
   "devDependencies": {
+    "@vitest/coverage-v8": "^5.1.2",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2"
   },

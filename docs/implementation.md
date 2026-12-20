@@ -9,6 +9,7 @@ Dieses Dokument beschreibt, wie die Architektur aus [architecture.md](architectu
 | 1 | Repository, Projektstruktur, Entwicklungsumgebung (Walking Skeleton) | ✅ |
 | 2 | Einzelspieler: `shared/metrics`, Wortliste, TypingEngine, Ergebnis (US-01–03) | ✅ |
 | 3 | Multiplayer: Lobby, Runde, Rangliste (US-04–05) | ✅ |
+| 4 | Qualitätssicherung: Tests, AI-Review, Fehlerbehebung ([testing.md](testing.md), [review.md](review.md)) | ✅ |
 
 Damit sind alle Must-Stories des MVP (US-01–05) umgesetzt. Offen für die Abnahme: die Demo in Chrome und Firefox sowie mit zwei Geräten in verschiedenen Netzen (NFR-02, NFR-03).
 
@@ -80,7 +81,7 @@ Die Regeln stehen in `client/src/typing/engine.ts` und sind in `engine.test.ts` 
 | Leertaste | Springt zum nächsten Wort. Im leeren Wort ignoriert. Richtig, wenn das Wort genau die Länge des Ziels hat (Position, nicht Inhalt). |
 | Übersprungene Zeichen (`th␣` statt `the␣`) | Zählen weder als richtig noch als falsch. Die Leertaste an der falschen Stelle ist ein Fehler. |
 | Angefangenes Wort bei Zeitablauf | Die bis dahin getippten Zeichen zählen mit. |
-| Alle Wörter getippt | Test endet vorzeitig. Gerechnet wird mit der tatsächlich gebrauchten Zeit. |
+| Alle Wörter getippt (inkl. Leertaste nach dem letzten) | Test endet vorzeitig. Im Einzelspieler wird mit der tatsächlich gebrauchten Zeit gerechnet, im Multiplayer immer mit 30 s (gleiche Basis für die Rangliste). |
 
 Mit diesen Regeln ergeben die Testfälle aus NFR-05 genau die geforderten Werte (11 Zeichen, 100 % bzw. 91,7 %).
 

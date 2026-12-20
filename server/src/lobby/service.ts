@@ -39,10 +39,6 @@ export class LobbyService {
     private readonly hooks: LobbyHooks = NO_HOOKS,
   ) {}
 
-  get(code: string): Lobby | undefined {
-    return this.store.get(code);
-  }
-
   create(rawName: unknown): Membership {
     const name = normalizeName(rawName);
     if (name === null) return { ok: false, error: 'INVALID_NAME' };

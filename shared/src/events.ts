@@ -41,6 +41,7 @@ export interface LobbyStateEvent {
 export interface RoundCountdownEvent {
   roundNr: number;
   words: string[];
+  /** Zeit bis zum Start. Nach dem Neuladen (lobby:rejoin) die Restzeit, negativ, wenn die Runde schon läuft. */
   countdownMs: number;
   durationMs: number;
 }

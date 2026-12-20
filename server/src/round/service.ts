@@ -74,7 +74,9 @@ export class RoundService implements LobbyHooks {
     if (lobby.phase !== 'running') return { ok: false, error: 'WRONG_PHASE' };
     if (!isValidStats(rawStats, round.durationMs)) return { ok: false, error: 'INVALID_INPUT' };
     // Das erste Ergebnis gilt. Ein zweites wird ignoriert, nicht überschrieben.
-    if (!round.results.has(playerId)) round.results.set(playerId, rawStats);
+    // Nur die vier Zähler übernehmen, keine Zusatzfelder des Clients (NFR-04).
+    const { correctChars, incorrectChars, keystrokes, errorKeystrokes } = rawStats;
+    if (!round.results.has(playerId)) round.results.set(playerId, { correctChars, incorrectChars, keystrokes, errorKeystrokes });
     this.finishIfComplete(lobby);
     return { ok: true };
   }

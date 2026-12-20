@@ -53,4 +53,16 @@ describe('isValidStats', () => {
     expect(isValidStats({ ...ok, correctChars: 111 }, 30_000)).toBe(false); // mehr Zeichen als Anschläge
     expect(isValidStats({ ...ok, keystrokes: 901, correctChars: 0 }, 30_000)).toBe(false); // > 30 Anschläge/s
   });
+
+  // Bug B-01 (docs/review.md): Zähler waren nur einzeln begrenzt. So kamen 360 WPM bei 0 % Genauigkeit durch.
+  it('lehnt Zähler ab, die sich widersprechen', () => {
+    const all = { correctChars: 900, incorrectChars: 900, keystrokes: 900, errorKeystrokes: 900 };
+    expect(isValidStats(all, 30_000)).toBe(false);
+    // Richtige Zeichen brauchen richtige Anschläge: 105 + 8 Fehler > 110
+    expect(isValidStats({ ...ok, correctChars: 105 }, 30_000)).toBe(false);
+    // Jedes falsche Zeichen im Endtext war ein falscher Anschlag: 9 > 8
+    expect(isValidStats({ ...ok, incorrectChars: 9 }, 30_000)).toBe(false);
+    // Grenze: genau ausgeschöpft ist noch gültig
+    expect(isValidStats({ ...ok, correctChars: 102, incorrectChars: 8 }, 30_000)).toBe(true);
+  });
 });

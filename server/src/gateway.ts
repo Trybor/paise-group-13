@@ -44,6 +44,23 @@ export function registerGateway(io: KeyDuelIo, lobbies: LobbyService, rounds: Ro
     socket.emit('lobby:state', toLobbyState(lobby));
   }
 
+  /**
+   * Nach dem Neuladen kennt der Client die laufende Runde nicht mehr. Wer teilnimmt
+   * und noch kein Ergebnis geschickt hat, bekommt sie erneut, mit der Restzeit bis
+   * zum Start (negativ, wenn die Runde schon läuft).
+   */
+  function resendRound(socket: KeyDuelSocket, lobby: Lobby, playerId: string): void {
+    const round = lobby.round;
+    if (!round || (lobby.phase !== 'countdown' && lobby.phase !== 'running')) return;
+    if (!round.participantIds.includes(playerId) || round.results.has(playerId)) return;
+    socket.emit('round:countdown', {
+      roundNr: round.nr,
+      words: round.words,
+      countdownMs: round.startAt - Date.now(),
+      durationMs: round.durationMs,
+    });
+  }
+
   io.on('connection', (socket) => {
     /** Registriert einen Handler, der garantiert genau einmal antwortet. */
     function handle(event: string, handler: (payload: Record<string, unknown>) => Ack): void {
@@ -83,6 +100,7 @@ export function registerGateway(io: KeyDuelIo, lobbies: LobbyService, rounds: Ro
       const res = lobbies.rejoin(code, token);
       if (!res.ok) return res;
       attach(socket, res.lobby, res.player);
+      resendRound(socket, res.lobby, res.player.id);
       return { ok: true, playerId: res.player.id };
     });
 

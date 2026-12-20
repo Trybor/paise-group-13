@@ -62,7 +62,7 @@ cp client/.env.example client/.env
 | Datei | Variable | Standard | Bedeutung |
 |---|---|---|---|
 | `server/.env` | `PORT` | `3000` | Port des Servers |
-| `server/.env` | `CLIENT_ORIGIN` | `http://localhost:5173` | Adresse des Frontends. Nur von dort sind `/health` (CORS) und WebSocket-Verbindungen erlaubt |
+| `server/.env` | `CLIENT_ORIGIN` | `http://localhost:5173` | Adresse des Frontends, ohne `/` am Ende (wird exakt verglichen). Nur von dort sind `/health` (CORS) und WebSocket-Verbindungen erlaubt |
 | `client/.env` | `VITE_SERVER_URL` | `http://localhost:3000` | Adresse des Servers |
 
 Ohne `.env` gelten die Standardwerte, lokal funktioniert also alles auch ohne Kopieren.
@@ -88,6 +88,8 @@ Beenden mit `Strg+C` im jeweiligen Terminal.
 | Befehl | Zweck | Erwartetes Ergebnis |
 |---|---|---|
 | `npm test` | Unit- und Integrationstests (Vitest) aller Pakete. Der Server-Test startet einen echten Server auf einem freien Port (ca. 4 s) | alle Tests `passed` |
+| `npm run coverage` | alle Tests mit Testabdeckung, Bericht auch in `coverage/index.html` | alle Tests `passed`, Tabelle je Datei |
+| `npm run mutation` | Mini-Mutationstest: 17 eingebaute Fehler, die Tests müssen jeden finden (ca. 3 min) | `Mutation Score: 17/17 = 100 %` |
 | `npm run typecheck` | TypeScript-Prüfung aller Pakete | keine Fehlermeldung |
 | `npm run lint` | Linter (oxlint) für den Client | keine Fehler |
 | `npm run build` | Produktions-Build des Clients | Dateien in `client/dist` |
@@ -189,4 +191,6 @@ Details: [docs/implementation.md](docs/implementation.md)
 - [docs/adr/](docs/adr/): Architekturentscheidungen
 - [docs/hosting.md](docs/hosting.md): Hosting-Vergleich und Entscheidung
 - [docs/implementation.md](docs/implementation.md): Umsetzung und technische Entscheidungen
+- [docs/testing.md](docs/testing.md): Teststrategie, Rückverfolgbarkeit, Testergebnisse und Metriken
+- [docs/review.md](docs/review.md): AI-Code-Review, Bewertung der Befunde, behobene Fehler
 - [docs/ai-usage.md](docs/ai-usage.md): AI-Einsatz und Reflexion

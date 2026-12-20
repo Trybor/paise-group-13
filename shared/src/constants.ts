@@ -12,7 +12,7 @@ export const WORDS_PER_TEST = 100;
 /** Countdown vor dem Start einer Multiplayer-Runde. */
 export const COUNTDOWN_MS = 3_000;
 
-/** Maximale Anzahl Personen pro Lobby (FR-06). */
+/** Maximale Anzahl Personen pro Lobby (US-04). */
 export const MAX_PLAYERS = 8;
 
 /** Mindestanzahl verbundener Personen für einen Rundenstart (US-05). */
